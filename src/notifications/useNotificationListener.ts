@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
-import { useRouter } from 'expo-router';
+
+const router = { push: (_params: any) => {} };
 
 export function useNotificationListener() {
-  const router = useRouter();
 
   useEffect(() => {
     const subscription1 = Notifications.addNotificationReceivedListener((notification) => {

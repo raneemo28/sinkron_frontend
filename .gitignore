@@ -27,7 +27,7 @@ android/*.iml
 android/.idea/
 .kotlin/
 *.orig.*
-
+.env
 # iOS
 ios/build/
 ios/Pods/
