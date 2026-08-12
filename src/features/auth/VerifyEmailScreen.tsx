@@ -48,7 +48,7 @@ export default function VerifyEmailScreen({ navigation, route }: { navigation: V
           <Text style={styles.navBackText}>{backArrow(t('language', 'en'))}</Text>
         </TouchableOpacity>
         <View style={styles.navbarTitleRow}>
-          <Image source={require('../../../../assets/icon.png')} style={styles.navIcon} />
+          <Image source={require('../../../assets/icon.png')} style={styles.navIcon} />
           <Text style={styles.navbarTitle}>{t('app.name', 'Sinkron')}</Text>
         </View>
         <View style={styles.navPlaceholder} />

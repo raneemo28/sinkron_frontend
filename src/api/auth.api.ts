@@ -3,7 +3,7 @@ import api from './client';
 export const authApi = {
   login: (payload: { email: string; password: string; deviceId: string; platform: string }) =>
     api.post('/users/auth/login', payload),
-  register: (payload: { email: string; password: string; timezone: string; deviceId: string; platform: string }) =>
+  register: (payload: { email: string; password: string; timezone: string;}) =>
     api.post('/users/auth/register', payload),
   verifyEmail: (token: string) =>
     api.post('/users/auth/verify-email', { token }),

@@ -132,7 +132,7 @@ export async function login(email: string, password: string): Promise<LoginRespo
 }
 
 export async function register(email: string, password: string, timezone: string): Promise<{ message: string; userId: string }> {
-  const response = await api.post('/users/auth/register', { email, password, timezone, deviceId: await getDeviceId(), platform: Platform.OS.toUpperCase() });
+  const response = await api.post('/users/auth/register', { email, password, timezone});
   return response.data;
 }
 

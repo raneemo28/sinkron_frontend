@@ -49,7 +49,7 @@ export default function LoginScreen({ navigation }: { navigation: LoginScreenNav
       <View style={styles.navbar}>
         <View style={styles.navBack} />
         <View style={styles.navbarTitleRow}>
-          <Image source={require('../../../../assets/icon.png')} style={styles.navIcon} />
+          <Image source={require('../../../assets/icon.png')} style={styles.navIcon} />
           <Text style={styles.navbarTitle}>{t('app.name', 'Sinkron')}</Text>
         </View>
         <View style={styles.navMenu} />
