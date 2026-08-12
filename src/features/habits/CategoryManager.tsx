@@ -124,7 +124,7 @@ export default function CategoryManager({ navigation }: { navigation: CategoryMa
             <View style={styles.editModal}>
               <Text style={styles.modalTitle}>{t('categories.editCategory')}</Text>
               <TextInput
-                style={styles.input}
+                style={styles.editInput}
                 value={editName}
                 onChangeText={setEditName}
                 placeholder={t('categories.newCategoryName')}
@@ -166,6 +166,7 @@ const styles = StyleSheet.create({
   header: { ...typography.h2, color: colors.textPrimary, marginBottom: spacing.md },
   createRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
   input: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, padding: spacing.md, backgroundColor: colors.surface, color: colors.textPrimary },
+  editInput: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, padding: spacing.md, backgroundColor: colors.surface, color: colors.textPrimary, minHeight: 48 },
   addBtn: { width: 48, height: 48, borderRadius: radii.md, backgroundColor: colors.accentBlue, alignItems: 'center', justifyContent: 'center' },
   addText: { color: colors.textInverse, fontSize: 24, fontWeight: '600' },
   listContent: { paddingBottom: spacing.xl },
@@ -179,7 +180,7 @@ const styles = StyleSheet.create({
   actionText: { color: colors.textInverse, fontSize: 14, fontWeight: '600' },
   empty: { textAlign: 'center', color: colors.textSecondary, marginTop: spacing.xl },
   editOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center', zIndex: 10 },
-  editModal: { width: '85%', backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.lg },
+  editModal: { width: '95%', backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.xl },
   modalTitle: { ...typography.h3, color: colors.textPrimary, marginBottom: spacing.md },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.md },
   modalBtn: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md },
