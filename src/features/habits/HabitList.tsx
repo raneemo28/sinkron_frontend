@@ -123,9 +123,6 @@ export default function HabitList({ navigation }: { navigation: { navigate: (scr
       <View style={styles.header}>
         <View>
           <Text style={styles.headerTitle}>{showArchived ? t('habits.archivedHabits') : t('habits.myHabits')}</Text>
-          <Text style={styles.headerSubtitle}>
-            {i18n.language === 'ar' ? 'إدارة وتخصيص جميع عاداتك اليومية' : 'Manage and organize your custom habit stack'}
-          </Text>
         </View>
         <View style={styles.headerActions}>
           <TouchableOpacity style={styles.headerBtn} onPress={handleOpenCategories}>

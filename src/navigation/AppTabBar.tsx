@@ -4,6 +4,7 @@ import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, typography, radii } from '../design-system/tokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 const icons: Record<string, { name: keyof typeof Ionicons.glyphMap }> = {
   Home: { name: 'home' },
   Habits: { name: 'checkmark-circle' },
@@ -11,10 +12,12 @@ const icons: Record<string, { name: keyof typeof Ionicons.glyphMap }> = {
   Insights: { name: 'bar-chart' },
   Profile: { name: 'person' },
 };
+
 export function AppTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+
   return (
-    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 8), marginBottom: Math.max(insets.bottom, 8) }]}>
+    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 60) }]}>
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const isFocused = state.index === index;
@@ -60,7 +63,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     borderTopWidth: 1,
     paddingTop: 8,
-    height: 60,
     zIndex: 999,
   },
   tab: {

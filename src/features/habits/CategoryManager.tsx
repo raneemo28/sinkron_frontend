@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../design-system/tokens';
 import { getCategories, createCategory, updateCategory, deleteCategory } from '../../db/repositories/categoryRepository';
 import { useTranslation } from 'react-i18next';
-
-type CategoryManagerNavigation = { goBack: () => void };
 
 type Category = {
   id: string;
@@ -13,12 +11,12 @@ type Category = {
   hasHabits?: boolean;
 };
 
-export default function CategoryManager({ navigation }: { navigation: CategoryManagerNavigation }) {
+export default function CategoryManager() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [newName, setNewName] = useState('');
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editName, setEditName] = useState('');
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   useEffect(() => {
     loadCategories();
@@ -60,21 +58,8 @@ export default function CategoryManager({ navigation }: { navigation: CategoryMa
     ]);
   }
 
-  const backArrow = i18n.language === 'ar' ? '→' : '←';
-
   return (
     <View style={styles.container}>
-      <View style={styles.navbar}>
-        <TouchableOpacity style={styles.navBack} onPress={navigation.goBack}>
-          <Text style={styles.navBackText}>{backArrow}</Text>
-        </TouchableOpacity>
-        <View style={styles.navbarTitleRow}>
-          <Image source={require('../../../assets/icon.png')} style={styles.navIcon} />
-          <Text style={styles.navbarTitle}>{t('app.name', 'Sinkron')}</Text>
-        </View>
-        <View style={styles.navPlaceholder} />
-      </View>
-
       <View style={styles.content}>
         <Text style={styles.header}>{t('categories.categories')}</Text>
 
@@ -148,20 +133,6 @@ export default function CategoryManager({ navigation }: { navigation: CategoryMa
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  navbar: {
-    height: 56,
-    backgroundColor: colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-  },
-  navBack: { width: 32 },
-  navBackText: { color: colors.textInverse, fontSize: 20, fontWeight: 'bold' },
-  navIcon: { width: 24, height: 24, resizeMode: 'contain' },
-  navbarTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  navbarTitle: { color: colors.textInverse, fontSize: 18, fontWeight: 'bold' },
-  navPlaceholder: { width: 32 },
   content: { flex: 1, padding: spacing.lg },
   header: { ...typography.h2, color: colors.textPrimary, marginBottom: spacing.md },
   createRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
