@@ -43,8 +43,10 @@ export default function RootNavigator() {
     return <SplashScreen />;
   }
 
+  const initialRoute = !user ? 'Login' : !consentGiven ? 'Consent' : 'Main';
+
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false }} initialRouteName={initialRoute}>
       <StackScreen name="VerifyEmail" component={VerifyEmailScreen} />
       {!user ? (
         <>
