@@ -114,7 +114,7 @@
     },
     "journal": {
         "journal": "اليوميات",
-        "newCheckin": "+ تسجيل جديد",
+        "newCheckin": " تسجيل جديد",
         "send": "إرسال",
         "typeMessage": "اكتب رسالة...",
         "voiceError": "خطأ في الصوت",

@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, Modal, TextInput } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography, radii, getHabitColor } from '../../design-system/tokens';
 import { useHabits, completeHabitAction } from './hooks/useHabits';
 import { useNetListener } from '../../sync/netListener';
 import { FlameStreak } from '../../design-system/FlameStreak';
-import { getCategories, createCategory } from '../../db/repositories/categoryRepository';
+import { getCategories } from '../../db/repositories/categoryRepository';
 import { useTranslation } from 'react-i18next';
 import type { Habit } from './hooks/useHabits';
 
@@ -14,8 +14,6 @@ export default function HabitList({ navigation }: { navigation: { navigate: (scr
   const [categories, setCategories] = useState<{ id: string; name: string; hasHabits?: boolean }[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [showArchived, setShowArchived] = useState(false);
-  const [showCatModal, setShowCatModal] = useState(false);
-  const [newCatName, setNewCatName] = useState('');
   const { t, i18n } = useTranslation();
 
   useNetListener();
@@ -43,16 +41,8 @@ export default function HabitList({ navigation }: { navigation: { navigate: (scr
   }
 
   function handleOpenCategories() {
-    setShowCatModal(true);
+    navigation.navigate('CategoryManager');
   }
-
-  const handleCreateCategory = async () => {
-    if (!newCatName.trim()) return;
-    await createCategory(newCatName.trim());
-    setNewCatName('');
-    setShowCatModal(false);
-    await loadCategories();
-  };
 
   const filteredHabits = habits.filter((h) => {
     if (h.isDeleted) return false;
@@ -189,29 +179,6 @@ export default function HabitList({ navigation }: { navigation: { navigate: (scr
           contentContainerStyle={styles.listContent}
         />
       )}
-
-      <Modal visible={showCatModal} transparent animationType="fade" onRequestClose={() => setShowCatModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>{t('categories.addCategory')}</Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder={t('categories.newCategoryName')}
-              value={newCatName}
-              onChangeText={setNewCatName}
-              placeholderTextColor={colors.textSecondary}
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={[styles.modalBtn, styles.cancelBtn]} onPress={() => setShowCatModal(false)}>
-                <Text style={styles.cancelText}>{t('common.cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, styles.saveBtn]} onPress={handleCreateCategory}>
-                <Text style={styles.saveText}>{t('common.save')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -254,15 +221,5 @@ const styles = StyleSheet.create({
   iconBtn: { padding: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.borderLight },
   loading: { textAlign: 'center', marginTop: spacing.xl, color: colors.textSecondary },
   empty: { textAlign: 'center', marginTop: spacing.xl, color: colors.textSecondary, fontSize: 14 },
-  modalOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
-  modalContent: { width: '100%', backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.lg },
-  modalTitle: { ...typography.h3, color: colors.textPrimary, marginBottom: spacing.md },
-  modalInput: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, padding: spacing.md, marginBottom: spacing.md, color: colors.textPrimary },
-  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
-  modalBtn: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md },
-  cancelBtn: { backgroundColor: colors.border },
-  saveBtn: { backgroundColor: colors.primary },
-  cancelText: { color: colors.textPrimary, fontWeight: '600' },
-  saveText: { color: colors.textInverse, fontWeight: '600' },
 });
 
