@@ -1,0 +1,108 @@
+import { eq } from 'drizzle-orm';
+import { localConversation, localMessage, localEntryAnalysis } from '../../db/schema';
+import { db } from '../../db/client';
+import { habitsApi } from '../../api/habits.api';
+import { conversationsApi } from '../../api/conversations.api';
+import { categoriesApi } from '../../api/categories.api';
+import { getCategories } from '../../db/repositories/categoryRepository';
+
+export interface IConversationFinalizer {
+  finalize(conversationId: string, type: string): Promise<void>;
+}
+
+export class ConversationFinalizer implements IConversationFinalizer {
+  constructor(
+    private readonly getUserCategories = getCategories,
+  ) {}
+
+  async finalize(conversationId: string, type: string): Promise<void> {
+    const conversation = await db.query.localConversation.findFirst({
+      where: eq(localConversation.id, conversationId),
+    });
+    if (!conversation) return;
+
+    if (type === 'socratic_questioning') {
+      await this.finalizeSocratic(conversationId);
+    }
+
+    if (type === 'reflective_journal') {
+      await this.finalizeReflectiveJournal(conversationId);
+    }
+
+    await db.update(localConversation).set({ status: 'finalized' }).where(eq(localConversation.id, conversationId));
+  }
+
+  private async finalizeSocratic(conversationId: string): Promise<void> {
+    const messages = await db.query.localMessage.findMany({
+      where: eq(localMessage.conversationId, conversationId),
+    });
+    const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+    if (!lastAssistant) return;
+
+    const parsed = tryParseFinalJson(lastAssistant.content) as { habit_title?: string; category_id?: string; commitment?: boolean; commitment_intensity?: number; plan_type?: string; core_value?: string; schedule?: { duration_minutes?: number; days_of_week?: string; scheduled_time?: string } } | null;
+    if (!parsed || !parsed.habit_title) return;
+
+    let categoryId = parsed.category_id;
+
+    if (!categoryId) {
+      const cats = await this.getUserCategories();
+      if (cats.length === 0) {
+        const created = await categoriesApi.create({ name: 'Default' });
+        categoryId = created.data.id;
+      } else {
+        categoryId = cats[0].id;
+      }
+    }
+
+    const hasCommitment = parsed.commitment === true;
+
+    await habitsApi.create({
+      categoryId,
+      title: parsed.habit_title,
+      coreValue: parsed.core_value,
+      planType: parsed.plan_type || 'Consistent',
+      intensity: hasCommitment ? (parsed.commitment_intensity ?? 1) : null,
+      duration: hasCommitment ? (parsed.schedule?.duration_minutes ?? 30) : null,
+      daysOfWeek: hasCommitment ? (parsed.schedule?.days_of_week || 'MON,TUE,WED,THU,FRI,SAT,SUN') : null,
+      scheduledTime: hasCommitment ? to24Hour(parsed.schedule?.scheduled_time) : null,
+    });
+  }
+
+  private async finalizeReflectiveJournal(conversationId: string): Promise<void> {
+    const entries = await db.query.localEntryAnalysis.findMany({
+      where: eq(localEntryAnalysis.conversationId, conversationId),
+    });
+    await conversationsApi.finalizeSession(
+      conversationId,
+      entries.map((e) => ({ moodRating: e.moodRating, toneTag: e.emotionDetected, cbtTechnique: e.cbtTechniqueSuggested }))
+    );
+  }
+}
+
+function tryParseFinalJson(text: string): Record<string, unknown> | null {
+  try {
+    const start = text.lastIndexOf('{');
+    const end = text.lastIndexOf('}') + 1;
+    if (start >= 0 && end > start) {
+      const jsonStr = text.slice(start, end);
+      return JSON.parse(jsonStr);
+    }
+  } catch {
+    // ignore parse error
+  }
+  return null;
+}
+
+function to24Hour(time: string | undefined | null): string | null {
+  if (!time) return null;
+  const trimmed = time.trim();
+  if (/^\d{1,2}:\d{2}$/.test(trimmed)) return trimmed;
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return trimmed;
+  let hours = Number(match[1]);
+  const minutes = match[2];
+  const period = match[3].toUpperCase();
+  if (period === 'PM' && hours < 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, '0')}:${minutes}`;
+}

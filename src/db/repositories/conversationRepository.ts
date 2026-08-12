@@ -1,0 +1,32 @@
+import { db } from '../client';
+import { localConversation, localMessage, localEntryAnalysis, syncQueue } from '../schema';
+import { eq } from 'drizzle-orm';
+import { createId } from '../utils/id';
+
+export async function startSession(userId: string, type: string, triggerReason?: string) {
+  const id = createId();
+  await db.insert(localConversation).values({ id, userId, type, triggerReason, isSynced: false });
+  await db.insert(syncQueue).values({ id: createId(), entityType: 'local_conversation', entityId: id, action: 'create', payload: JSON.stringify({ updatedAt: Date.now() }) });
+  return { id, userId, type, status: 'active', triggerReason };
+}
+
+export async function getConversation(id: string) {
+  return db.query.localConversation.findFirst({ where: eq(localConversation.id, id) });
+}
+
+export async function addMessage(conversationId: string, role: 'user' | 'assistant', content: string) {
+  const id = createId();
+  await db.insert(localMessage).values({ id, conversationId, role, content });
+  return { id, conversationId, role, content };
+}
+
+export async function getMessages(conversationId: string) {
+  return db.query.localMessage.findMany({ where: eq(localMessage.conversationId, conversationId) });
+}
+
+export async function saveEntryAnalysis(conversationId: string, moodRating?: number, emotionDetected?: string, cbtTechniqueSuggested?: string) {
+  const id = createId();
+  await db.insert(localEntryAnalysis).values({ id, conversationId, moodRating, emotionDetected, cbtTechniqueSuggested, isSynced: false });
+  await db.insert(syncQueue).values({ id: createId(), entityType: 'local_entry_analysis', entityId: id, action: 'create' });
+  return { id, conversationId, moodRating, emotionDetected, cbtTechniqueSuggested };
+}

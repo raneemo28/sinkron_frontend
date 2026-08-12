@@ -1,0 +1,80 @@
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+def ensureLocalProperties = {
+  def sdkPath = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+  if (!sdkPath) {
+    def existingProps = new File(rootDir, 'local.properties')
+    if (existingProps.exists()) {
+      def props = new Properties()
+      existingProps.withInputStream { props.load(it) }
+      sdkPath = props.getProperty('sdk.dir')
+    }
+  }
+  if (!sdkPath) {
+    def commonPaths = [
+      "${System.getProperty('user.home')}/AppData/Local/Android/Sdk",
+      "C:/Users/Asus/AppData/Local/Android/Sdk"
+    ]
+    for (p in commonPaths) {
+      if (new File(p).exists()) {
+        sdkPath = p
+        break
+      }
+    }
+  }
+  if (sdkPath) {
+    def localProps = new File(rootDir, 'local.properties')
+    if (!localProps.exists()) {
+      localProps.text = "sdk.dir=${sdkPath.replace('\\', '/')}\n"
+      println "[build.gradle] Created local.properties with sdk.dir=${sdkPath}"
+    }
+  }
+}
+ensureLocalProperties()
+buildscript {
+  repositories {
+    google()
+    mavenCentral()
+  }
+  dependencies {
+    classpath('com.android.tools.build:gradle')
+    classpath('com.facebook.react:react-native-gradle-plugin')
+    classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')
+  }
+}
+
+allprojects 
+allprojects {
+  repositories {
+    google()
+    mavenCentral()
+    maven { url 'https://www.jitpack.io' }
+    def nodeModules = new File(rootDir, 'node_modules')
+    if (nodeModules.exists()) {
+      nodeModules.eachDir { moduleDir ->
+        def localMaven = new File(moduleDir, 'local-maven-repo')
+        if (localMaven.exists() && localMaven.isDirectory()) {
+          maven { url localMaven }
+        }
+      }
+    }
+  }
+}
+
+
+allprojects {
+  afterEvaluate { project ->
+    project.tasks.whenTaskAdded { task ->
+      if (task.name == 'extractDebugAnnotations') {
+        task.doFirst {
+          def typedefFile = new File(project.buildDir, "intermediates/annotations_typedef_file/debug/extractDebugAnnotations/typedefs.txt")
+          typedefFile.parentFile.mkdirs()
+          typedefFile.text = ""
+        }
+        task.dependsOn.clear()
+      }
+    }
+  }
+}
+apply plugin: "expo-root-project"
+apply plugin: "com.facebook.react.rootproject"

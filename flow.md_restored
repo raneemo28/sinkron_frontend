@@ -1,0 +1,962 @@
+# Sinkron App - Complete Flow Documentation
+
+## Table of Contents
+1. [Architecture Overview](#1-architecture-overview)
+2. [App Startup & Navigation](#2-app-startup--navigation)
+3. [Authentication Flow](#3-authentication-flow)
+4. [Category Management Flow](#4-category-management-flow)
+5. [Habit Creation & CRUD Flow](#5-habit-creation--crud-flow)
+6. [Commitment CRUD Flow](#6-commitment-crud-flow)
+7. [Journal / Conversation Flow](#7-journal--conversation-flow)
+8. [LLM Model Loading & Fallback Flow](#8-llm-model-loading--fallback-flow)
+9. [Classifier Model Loading & Language Selection](#9-classifier-model-loading--language-selection)
+10. [Insights & Achievements Flow](#10-insights--achievements-flow)
+11. [Notification Flow](#11-notification-flow)
+12. [Settings & Profile Flow](#12-settings--profile-flow)
+13. [Privacy & Data Management](#13-privacy--data-management)
+14. [Database Sync Flow](#14-database-sync-flow)
+15. [Session Finalize Flow](#15-session-finalize-flow)
+16. [Backend API Endpoints](#16-backend-api-endpoints)
+
+---
+
+## 1. Architecture Overview
+
+```mermaid
+flowchart LR
+    A[UI Screens] --> B[AuthProvider]
+    A --> C[Orchestrator]
+    B --> D[Axios API Client]
+    B --> E[(expo-sqlite)]
+    C --> F[LlmService / MockLlmService]
+    C --> G[BertClassifierService / MockClassifierService]
+    C --> H[SttService mock]
+    C --> I[TtsService mock]
+    C --> E
+    D --> J[AuthController]
+    D --> K[HabitController]
+    D --> L[ConversationController]
+    D --> M[ModelsController]
+    D --> N[NotificationsController]
+    D --> O[CategoryController]
+    D --> P[CommitmentsController]
+    M --> Q[ServeModelService]
+    N --> R[ExpoPushAdapter]
+    R --> S[Expo Push API]
+    J --> T[Google OAuth]
+    J --> U[(PostgreSQL)]
+    K --> U
+    L --> U
+    N --> U
+    O --> U
+    P --> U
+```
+
+### Key Components
+
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| Frontend | React Native + Expo SDK 57 | Mobile UI |
+| Navigation | Expo Router + React Navigation | Tab + stack navigation |
+| Local DB | expo-sqlite + Drizzle ORM | Offline-first data |
+| Auth | JWT + SecureStore | Session management |
+| LLM | llama.rn + Qwen2.5-1.5B | On-device AI |
+| LLM Fallback | MockLlmService | Keyword-based fallback |
+| Classifier | onnxruntime-react-native + BERT/AraBERT ONNX | Sentiment/safety classification (EN/AR) - downloaded from backend at runtime |
+| Classifier Fallback | MockClassifier | Keyword-based fallback |
+| Notifications | Expo Push API | Push notifications |
+| i18n | nestjs-i18n + react-i18n | EN / AR localization |
+
+### Configuration
+
+| Environment | API Base URL | Source |
+|------------|-------------|--------|
+| Development | `http://192.168.1.105:5000` | `EXPO_PUBLIC_API_URL` in `.env` |
+| Production | `https://api.sinkron.app` | Hardcoded fallback |
+
+---
+
+## 2. App Startup & Navigation
+
+```mermaid
+flowchart TD
+    A[App.tsx] --> B[GoogleSignin.configure]
+    A --> C[Providers]
+    C --> D[useFonts]
+    C --> E[SplashScreen.preventAutoHideAsync]
+    D --> F[SplashScreen.hideAsync]
+    C --> G[AuthProvider]
+    G --> H{checkSession}
+    H --> I[localSession in DB?]
+    I -->|Yes| J[setUser + loadConsent + syncCompletions]
+    I -->|No| K[setLoading false]
+    J --> K
+    C --> L[NavigationContainer]
+    L --> M{Route}
+    M -->|loading| N[SplashScreen]
+    M -->|no user| O[Login/Register]
+    M -->|no consent| P[ConsentScreen]
+    M -->|authenticated| Q[MainScreen]
+    Q --> R[AppTabs]
+    R --> S[Home Tab]
+    R --> T[Habits Tab]
+    R --> U[Journal Tab]
+    R --> V[Insights Tab]
+    R --> W[Profile Tab]
+```
+
+### Navigation Structure
+
+| Tab | Stack Screens | Purpose |
+|-----|--------------|---------|
+| Home | HomeDashboard, AIDebug | Today's habits, streak counter |
+| Habits | HabitList, HabitDetail, EditHabit, ArchivedHabits, CategoryManager | Habit CRUD, categories |
+| Journal | JournalHome, ConversationScreen | Reflective journal, socratic questioning |
+| Insights | DashboardRings, Calendar, Badges | Progress visualization |
+| Profile | Profile, AccountSettings, Notifications, Privacy, Appearance | User settings |
+
+### Splash Screen
+
+- Native splash: `assets/icon.png` with `backgroundColor: #16295B`, `resizeMode: contain`
+- React splash: `SplashScreen.tsx` shows app icon (120x120) + ActivityIndicator on `colors.primary` background
+- Hidden after fonts load + auth check completes
+
+---
+
+## 3. Authentication Flow
+
+```mermaid
+flowchart TD
+    A[LoginScreen] --> B{Has account?}
+    B -->|No| C[RegisterScreen]
+    B -->|Yes| D[authApi.login]
+    C --> D
+    D --> E[POST /users/auth/login]
+    E --> F[Backend validates]
+    F --> G[JWT access + refresh tokens]
+    G --> H[SecureStore tokens]
+    G --> I[localSession DB]
+    H --> J[registerForPushNotifications]
+    J --> K[PATCH /devices/token]
+    K --> L[Device registered]
+    H --> M[loadConsentStatus]
+    M --> N{Consent given?}
+    N -->|No| O[ConsentScreen]
+    N -->|Yes| P[MainScreen]
+    O --> P
+```
+
+### Google Sign-In
+
+    LoginScreen.onGooglePress()
+      -> GoogleSignin.signIn()
+      -> authApi.google(idToken)
+      -> POST /users/auth/google/token
+      -> Backend validates Google token
+      -> Returns JWT tokens (same as email login)
+
+### Token Refresh (automatic)
+
+    API response 401
+      -> SecureStore.getItem('refresh_token')
+      -> POST /users/auth/refresh
+      -> New access token stored
+      -> Original request retried
+
+### Consent Flow
+
+    ConsentScreen.onContinue()
+      -> usersApi.consent()
+      -> POST /users/consent
+      -> SecureStore.setItem('consent_given', 'true')
+      -> setConsentGiven(true)
+
+### Logout / Account Deletion
+
+    Profile.logout()
+      -> SecureStore.deleteItem('access_token')
+      -> SecureStore.deleteItem('refresh_token')
+      -> localSession deleted
+      -> setUser(null)
+
+    Privacy.deleteAccount()
+      -> usersApi.deleteAccount()
+      -> DELETE /users/me
+      -> Backend deletes user + all data
+      -> Logout + clear local data
+
+### Registration Details
+
+- RegisterScreen collects: name, email, password
+- Backend creates user with `AuthProvider.EMAIL`
+- Sends email verification token via `IEmailService`
+- Verification link: `{FRONTEND_URL}/verify-email?token={rawToken}`
+- After registration, auto-logs in user
+
+### Auth Details
+
+- JWT access token + refresh token returned on login
+- Tokens stored in `SecureStore` + `localSession` table
+- Device ID generated: `device_{timestamp}_{random}` stored in `SecureStore`
+- Login creates device record in backend with platform info
+- Google login: validates ID token via `google-auth-library`, creates/links user
+
+---
+
+## 4. Category Management Flow
+
+```mermaid
+flowchart TD
+    A[CategoryManager] --> B[Load categories from DB]
+    B --> C[Show user categories + global templates]
+    C --> D{User action}
+    D -->|Create| E[createCategory name]
+    E --> F[Save to local DB]
+    F --> G[POST /categories]
+    G --> H{Name exists?}
+    H -->|Yes| I[Conflict error]
+    H -->|No| J[Category created]
+    J --> K[Refresh list]
+    D -->|Delete| L{Has habits?}
+    L -->|Yes| M[Block delete]
+    L -->|No| N[Confirm dialog]
+    N --> O[deleteCategory]
+    O --> P[Delete from local DB]
+    P --> Q[DELETE /categories/:id]
+    Q --> K
+    I --> K
+    M --> K
+```
+
+### Category Rules
+
+- Global templates are read-only (Health & Fitness, Mindfulness, Learning, Productivity)
+- Custom categories can be created, updated, deleted
+- Cannot delete a category that has habits attached
+- Backend validates: name uniqueness per user, ownership
+- Category creation: checks for duplicate name per user, returns `ConflictException` if exists
+
+### Category API
+
+| Method | Endpoint | Guard | Description |
+|--------|----------|-------|-------------|
+| GET | `/categories` | JwtAuth | Get user categories |
+| POST | `/categories` | JwtAuth | Create category |
+| PATCH | `/categories/:id` | JwtAuth | Update category |
+| DELETE | `/categories/:id` | JwtAuth | Delete category |
+
+### Habit-Category Relationship
+
+- Every habit **must** have a `categoryId`
+- Backend `HabitService.createHabit` validates: `category.userId === userId`
+- If category not found: returns `BadRequestException('habit.CATEGORY_NOT_FOUND')`
+- Habit creation **without** a valid category is rejected by backend
+
+### How the App Handles Creating a Habit When There Is No Category
+
+1. User taps FAB on HabitList
+2. App navigates to `ConversationScreen` with `type='socratic_questioning'`
+3. LLM generates habit recommendation via Socratic questioning
+4. User categories are injected into the AI prompt so it can choose an appropriate category
+5. On finalize, `Orchestrator.finalizeConversation` calls `habitsApi.create` **with** `categoryId`
+6. If the user has no categories, the orchestrator creates a "Default" category first and assigns the habit to it
+7. Backend validates `categoryId` and creates the habit
+8. If the user declined scheduling, optional commitment fields are sent as `null` and no calendar commitment is created
+
+---
+
+## 5. Habit Creation & CRUD Flow
+
+### Habit Creation (via Socratic Questioning)
+
+```mermaid
+flowchart TD
+    A[HabitsList FAB] --> B[Navigate to Journal]
+    B --> C[ConversationScreen type=socratic_questioning]
+    C --> D[Orchestrator.processUserTurn]
+    D --> E[LLM generates habit recommendation with user categories injected]
+    E --> F[Parse JSON from reply]
+    F --> G{Has habit_title?}
+    G -->|Yes| H[Get or create default category if needed]
+    H --> I[POST /habits with all fields]
+    I --> J[Backend validates categoryId]
+    J --> K{Category valid?}
+    K -->|No| L[Error - category not found]
+    K -->|Yes| M[Habit created]
+    M --> N[Schedule commitment if commitment=true and scheduledTime provided]
+    N --> O[Return to Habits tab]
+    G -->|No| L
+```
+
+### Habit Completion
+
+```mermaid
+flowchart TD
+    A[HabitList checkmark] --> B[completeHabit habitId, today]
+    B --> C[Save to local DB]
+    C --> D[POST /habits/:id/complete]
+    D --> E[Backend checks duplicate]
+    E --> F[Create completion log]
+    F --> G[Recalculate streak]
+    G --> H[Check new badges]
+    H --> I[Return streak + badges]
+    I --> J[Update UI]
+```
+
+### Habit CRUD
+
+| Action | Frontend | Backend |
+|--------|----------|---------|
+| Create | Via socratic conversation | `POST /habits` (requires categoryId, title, coreValue, planType, commitment; optional fields sent as null when no commitment) |
+| Read | `getHabits()` from local DB | `GET /habits` (filter: active/archived/all) |
+| Update | EditHabit screen | `PATCH /habits/:id` |
+| Archive | HabitList swipe/button | `PATCH /habits/:id/archive` |
+| Unarchive | ArchivedHabits screen | `POST /habits/:id/unarchive` |
+| Delete | Must archive first | `DELETE /habits/:id` (only if archived) |
+
+### Habit Completion Rules
+
+- One completion per habit per day (duplicate check)
+- Streak recalculated on each completion
+- Grace period: `STREAK_GRACE_DAYS` (streak dies after X days without completion)
+- Badges awarded: FIRST_STEP (1 completion), WEEK_WARRIOR (7-day streak), MONTH_CHAMPION (30-day streak)
+
+### Commitment Scheduling
+
+- Habit can have optional `scheduledTime` (e.g., "08:00")
+- If provided, backend schedules a calendar commitment via `ICommitmentScheduler`
+- Fields: `duration` (default 30min), `intensity` (default 1), `daysOfWeek` (default all days)
+
+### Habit DTO Fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `categoryId` | UUID | Yes | Must belong to user; auto-created as "Default" if none exist |
+| `title` | string | Yes | Habit name |
+| `coreValue` | string | Yes | Why this habit matters |
+| `planType` | enum | Yes | `Consistent`, `Build`, or `Challenge` |
+| `commitment` | boolean | Yes | Whether user accepted scheduling |
+| `intensity` | int | No | Commitment intensity (null if no commitment) |
+| `duration` | int | No | Minutes per session (null if no commitment) |
+| `daysOfWeek` | string | No | Comma-separated days (null if no commitment) |
+| `scheduledTime` | string | No | HH:mm format (null if no commitment) |
+
+### AI Behavior
+
+- The Socratic prompt injects the user's existing categories so the AI can choose an appropriate `category_id`
+- If the user has no categories, the orchestrator creates a "Default" category before creating the habit
+- When the user declines scheduling, the AI returns `commitment: false` and all schedule fields as `null`
+
+---
+
+## 6. Commitment CRUD Flow
+
+```mermaid
+flowchart TD
+    A[Commitments screen] --> B[Load commitments]
+    B --> C[GET /commitments]
+    C --> D[Display list]
+    D --> E{User action}
+    E -->|Create| F[POST /commitments]
+    E -->|View| G[GET /commitments/:id]
+    E -->|Update| H[PATCH /commitments/:id]
+    E -->|Delete| I[Confirm dialog]
+    I --> J[DELETE /commitments/:id]
+    E -->|Range| K[GET /commitments/range]
+    K --> L[Calendar view]
+```
+
+### Commitment Validation Rules
+
+- **Time overlap check**: Cannot create/update commitment that overlaps with existing commitment on the same day
+- **Days normalization**: Days of week normalized to uppercase comma-separated (e.g., `MON,TUE,WED`)
+- **Scheduled time parsing**: Converts HH:mm to UTC Date object based on user timezone
+- **Duration**: Minimum 1 minute
+- **Intensity**: Positive integer between 1 and 10
+
+### Commitment API
+
+| Method | Endpoint | Guard | Description |
+|--------|----------|-------|-------------|
+| GET | `/commitments` | JwtAuth | List all commitments |
+| POST | `/commitments` | JwtAuth | Create commitment |
+| GET | `/commitments/range` | JwtAuth | Get by date range (`?start` & `?end`) |
+| GET | `/commitments/:id` | JwtAuth | Get one |
+| PATCH | `/commitments/:id` | JwtAuth | Update |
+| DELETE | `/commitments/:id` | JwtAuth | Delete |
+
+### Commitment DTO Fields
+
+| Field | Type | Required | Validation |
+|-------|------|----------|------------|
+| `title` | string | Yes | Non-empty |
+| `duration` | int | Yes | Min 1 |
+| `daysOfWeek` | string | Yes | Comma-separated days |
+| `scheduledTime` | string | Yes | HH:mm format |
+| `intensity` | int | Yes | Positive integer |
+
+### Time Overlap Logic
+
+    For each existing commitment on same day:
+      start1 = existing.scheduledTime in user timezone (minutes from midnight)
+      end1 = start1 + existing.duration
+      start2 = new.scheduledTime in user timezone (minutes from midnight)
+      end2 = start2 + new.duration
+
+      If intervals overlap -> throw ConflictException('slot_taken')
+
+      Special case: intervals crossing midnight (end > 1440) split into two
+
+---
+
+## 7. Journal / Conversation Flow
+
+```mermaid
+flowchart TD
+    A[JournalHome] --> B{User action}
+    B -->|New Check-in| C[ConversationScreen]
+    B -->|Past entry| D[ConversationScreen with conversationId]
+    C --> E{Type?}
+    E -->|reflective_journal| F[Free-form conversation]
+    E -->|socratic_questioning| G[Guided habit creation]
+    F --> H[Orchestrator.processUserTurn]
+    G --> H
+    H --> I[scanText safety rules]
+    I -->|Risk| J[Return risk response]
+    I -->|Safe| K[classifier.classify BERT/AraBERT or MockClassifier]
+    K -->|Suicidal score| J
+    K -->|Safe| L[Load history from DB]
+    L --> M[Add user message to DB]
+    M --> N[Build system prompt with user categories]
+    N --> O[llm.completion]
+    O --> P{Output safe?}
+    P -->|No| Q[Rephrase instruction]
+    Q --> O
+    P -->|Yes| R[Add assistant reply to DB]
+    R --> S[saveEntryAnalysis]
+    S --> T[Return result]
+    T --> U[UI displays reply]
+```
+
+### Conversation Types
+
+| Type | Purpose | Finalize Action |
+|------|---------|----------------|
+| `reflective_journal` | Free-form therapeutic conversation | `PATCH /conversations/session/:id/finalize` |
+| `socratic_questioning` | Guided habit creation via Socratic method | `POST /habits` with parsed JSON |
+
+### Classifier Model Loading
+
+- `ModelLifecycleManager.loadModel('classifier')` loads BERT (EN) or AraBERT (AR) based on `currentLanguage`
+- Uses `onnxruntime-react-native` with `xnnpack` + `cpu` execution providers
+- ONNX models are bundled in `assets/onnx_models/` (frontend assets, served by Metro)
+- If ONNX load fails, falls back to `MockClassifier` (keyword-based sentiment analysis)
+- `loadForConversation(language?)` accepts optional language override
+
+### AI Safety Pipeline
+
+1. **Rule engine** (`scanText`): keyword-based safety tree check (SUICIDE, SELF_HARM, HARM_OTHERS, ACUTE_ANXIETY, INFORMATION_DISCLOSURE)
+2. **BERT/AraBERT classifier**: 6-class sentiment analysis via ONNX model (language-dependent)
+   - Labels: `suicidal`, `depressed`, `anxious`, `disappointed`, `neutral`, `happy`
+   - Uses argmax on 6 output logits to select predicted class
+3. **Fallback classifier**: `MockClassifier` if ONNX model fails to load
+4. **LLM rephrase**: if classifier returns `disappointed`, LLM rephrases (up to 3 retries)
+5. **Final output**: must pass both rule engine and classifier checks before reaching user
+
+### Language-Dependent Classifier Selection
+
+| Language | Model | File |
+|----------|-------|------|
+| `en` | BERT sentiment (quantized ONNX) | `assets/onnx_models/bert_onnx_model/model_quantized.onnx` |
+| `ar` | AraBERT sentiment (quantized ONNX) | `assets/onnx_models/arabert_onnx_model/arabert_model_quantized.onnx` |
+
+### Frontend Safeguards
+
+- **Unmount guard**: `ConversationScreen` uses a `mountedRef` to prevent state updates on unmounted components during async `send` and `handleFinalize` operations
+- **Voice guard**: `handleVoicePress` returns early if `recording` is already `true` to prevent concurrent STT operations
+- **Error propagation**: `finalizeConversation` propagates errors to the UI instead of silently swallowing them. The UI shows type-specific error messages (habit vs journal)
+- **OrderBy fix**: `localEntryAnalysis` queries use `desc(t.createdAt)` to fetch the most recent analysis, not the oldest
+- **Language sync**: classifier reloads with current language on AppState `active` transition
+
+### Safety Check
+
+    scanText(text) -> keyword-based rules
+      - SUICIDE keywords -> risk response
+      - SELF_HARM keywords -> risk response
+      - HARM_OTHERS keywords -> risk response
+      - ACUTE_ANXIETY keywords -> risk response
+      - If classifier score < -0.6 or label === 'Suicidal' -> risk response
+
+### LLM Output Safety
+
+- After LLM generates reply, `scanText` checks output for risk keywords
+- If risky, returns risk response immediately
+- Otherwise, `classifier.classify` checks output sentiment
+- If `label === 'disappointed'`, rephrase instruction sent to LLM (up to 3 retries)
+- Final output must pass both checks
+
+### CBT Technique Detection
+
+The app detects CBT techniques in assistant replies using keyword matching:
+- Cognitive Restructuring
+- Behavioral Activation
+- Socratic Questioning
+- Exposure
+- Relaxation
+- Gratitude
+- Journaling
+- Problem Solving
+
+---
+
+## 8. LLM Model Loading & Fallback Flow
+
+```mermaid
+flowchart TD
+    A[loadModel llm] --> B[new LlmService]
+    B --> C{loadModel succeeds?}
+    C -->|No| D[Fallback to MockLlmService]
+    C -->|Yes| E[ensureModelOnDisk]
+    E --> F{Model cached?}
+    F -->|Yes| G[Use local file]
+    F -->|No| H[Download from API]
+    H --> I[Request GGUF file]
+    I --> J{File exists?}
+    J -->|Yes| K[Stream to device]
+    J -->|No| L[500 error]
+    K --> M[Save to local cache]
+    G --> M
+    M --> N[initLlama native]
+    N --> O{Llama init OK?}
+    O -->|No| D
+    O -->|Yes| P[Real LlmService ready]
+    D --> Q[MockLlmService ready]
+    P --> R[LLM Ready]
+    Q --> R
+```
+
+## 9. Classifier Model Loading & Language Selection
+
+```mermaid
+flowchart TD
+    A[ConversationScreen init] --> B{Language in settings?}
+    B -->|en| C[Load BERT model]
+    B -->|ar| D[Load AraBERT model]
+    C --> E[Download ONNX from backend /models]
+    D --> E
+    E --> F{Download succeeds?}
+    F -->|No| G[Fallback to MockClassifier]
+    F -->|Yes| H[Cache in FileSystem.documentDirectory/models/]
+    H --> I[BertClassifierService.loadModel]
+    I --> J{Model loads?}
+    J -->|No| G
+    J -->|Yes| K[BertClassifierService ready]
+    G --> L[MockClassifier ready]
+    K --> M[Classify user input]
+    L --> M
+    M --> N{Risk detected?}
+    N -->|Yes| O[Block response]
+    N -->|No| P[Continue conversation]
+```
+
+### Classifier Models
+
+- **BERT**: Downloaded from `GET /models/model_quantized.onnx` (English sentiment analysis)
+- **AraBERT**: Downloaded from `GET /models/arabert_model_quantized.onnx` (Arabic sentiment analysis)
+- Both are fine-tuned for 6-class classification: `suicidal`, `depressed`, `anxious`, `disappointed`, `neutral`, `happy`
+- Model output: logits with shape `[1, 6]` corresponding to the 6 classes in order
+- Classification uses argmax on the 6 logits to select the predicted label
+- Both are quantized ONNX models loaded via `onnxruntime-react-native` with XNNPACK/CPU execution providers
+- Models are **downloaded at runtime** from backend and cached in `FileSystem.documentDirectory/models/`
+- `ModelLifecycleManager.setLanguage()` updates the active language before loading the classifier
+- If download or load fails, falls back to `MockClassifier` (keyword-based sentiment analysis)
+
+### Language-Dependent Behavior
+
+- `initSession()` passes `i18n.language` to `orchestrator.loadModels(language)`
+- AppState `active` transition re-loads classifier with current language
+- Classifier selection:
+  - `en` → BERT model
+  - `ar` → AraBERT model
+
+### Model Details
+
+| Property | Value |
+|----------|-------|
+| Model | Qwen2.5-1.5B-Instruct |
+| Quantization | Q4_K_M |
+| Format | GGUF |
+| Size | ~1.1GB |
+| Runtime | llama.rn (native) |
+| Cache | `FileSystem.documentDirectory/models/` |
+
+### Fallback Behavior
+
+- If download fails, file missing, or initLlama throws -> MockLlmService
+- MockLlmService: keyword-based canned responses, no native deps
+- STT, TTS, Classifier: always mock (no real implementation)
+
+### Model Lifecycle Manager
+
+Singleton that manages loading/unloading of AI models:
+- `loadForConversation()`: loads classifier + llm
+- `unloadForConversation()`: unloads llm
+- `loadForStt()`: loads stt
+- `loadForTts()`: loads tts
+- Tracks loaded models in `loadedModels` Set
+
+---
+
+## 10. Insights & Achievements Flow
+
+```mermaid
+flowchart TD
+    A[Insights Tab] --> B[Dashboard Rings]
+    A --> C[Calendar View]
+    A --> D[Badges Screen]
+    B --> E[Load habits + completions]
+    E --> F[Calculate ring progress]
+    C --> G[Load completion logs]
+    G --> H[Calendar heatmap]
+    D --> I[GET /habits/achievements]
+    I --> J[Load all badges]
+    J --> K[Show earned vs locked]
+```
+
+### Achievements
+
+| Badge | Condition |
+|-------|-----------|
+| First Step | 1+ completions |
+| Week Warrior | 7-day streak |
+| Month Champion | 30-day streak |
+| Thinker | 10+ journal conversations |
+
+### Streak Calculation
+
+- Streak = consecutive days with at least one completion
+- Grace period: `STREAK_GRACE_DAYS` (streak survives missed days within grace)
+- Best streak = highest streak ever achieved
+- Recalculated on every completion
+
+### Insights Screens
+
+| Screen | Data Source | Purpose |
+|--------|-------------|---------|
+| Dashboard Rings | Local habits + completions | Visual progress rings |
+| Calendar | Completion logs by date | Heatmap of activity |
+| Badges | Backend achievements API | Earned vs locked badges |
+
+---
+
+## 10. Notification Flow
+
+```mermaid
+flowchart TD
+    A[Notifications screen] --> B{User toggles on?}
+    B -->|Yes| C[requestNotificationPermission]
+    C -->|granted| D[registerForPushNotifications]
+    D --> E[Expo getExpoPushTokenAsync]
+    E --> F[devicesApi.registerToken]
+    F --> G[PATCH /devices/token]
+    G --> H[Backend stores pushToken]
+    B -->|No| I[Permission denied]
+    H --> J[Notification enabled]
+    I --> K[Show settings prompt]
+```
+
+```mermaid
+flowchart TD
+    A[Cron every hour] --> B[runDailyReminder]
+    B --> C[Find users at local 18:00]
+    C --> D{Completed habit today?}
+    D -->|Yes| E[Skip reminder]
+    D -->|No| F{Already sent today?}
+    F -->|Yes| E
+    F -->|No| G[Get i18n title/body]
+    G --> H[ExpoPushAdapter.sendPush]
+    H --> I[Log to notification_log]
+    I --> J{Success?}
+    J -->|Yes| K[Increment sentCount]
+    J -->|No| L[Log error]
+```
+
+### Notification Rules
+
+- Cron runs every hour checking for users at local time 18:00
+- Skips users who already completed a habit today
+- Skips users who already received a reminder today
+- Uses i18n for localized title/body
+- Logs every attempt to `notification_log` table
+
+### Test Notification
+
+    POST /notifications/test
+      -> Finds user device with pushToken
+      -> Sends test push via ExpoPushAdapter
+      -> Returns 400 if no pushToken registered
+
+### Push Token Registration
+
+- Token obtained via `Notifications.getExpoPushTokenAsync({ projectId: 'sinkron-app' })`
+- Registered to backend via `PATCH /devices/token` with deviceId, token, platform
+- Silent failure on registration error (retried on next login)
+- Permission requested via `Notifications.requestPermissionsAsync()`
+
+---
+
+## 11. Settings & Profile Flow
+
+```mermaid
+flowchart TD
+    A[Profile screen] --> B[Load settings from SecureStore]
+    B --> C[Display profile name]
+    C --> D{User action}
+    D -->|Account Settings| E[Toggle AI Access]
+    D -->|Notifications| F[Toggle notifications]
+    D -->|Appearance| G[Select theme]
+    D -->|Language| H[Switch EN/AR]
+    D -->|Delete| I[Confirm + delete]
+    E --> J[updateSettings local]
+    F --> J
+    G --> J
+    J --> K[PATCH /users/me/settings]
+    H --> L[updateSettings language]
+    L --> M[Alert: app will reload]
+    I --> N[DELETE /users/me]
+    N --> O[Logout + clear]
+```
+
+### Settings Storage
+
+| Setting | Storage | Sync to Backend |
+|---------|---------|----------------|
+| Language (`en`/`ar`) | SecureStore | No |
+| Theme (`light`/`dark`/`system`) | SecureStore | No |
+| Notifications enabled | SecureStore + Backend | Yes |
+| AI access enabled | SecureStore + Backend | Yes |
+
+### Profile Features
+
+- **Account Settings**: Edit name (display only), toggle AI access, toggle notifications
+- **Appearance**: Light / Dark / System theme
+- **Language**: Switch between English and Arabic (app reloads)
+- **Sync Status**: Shows red banner if sync failed, retry button
+- **Delete Account**: Permanent deletion of all data
+
+### Account Settings Flow
+
+    AccountSettings.handleSave()
+      -> updateSettings({ aiAccessEnabled, notificationsEnabled })
+      -> usersApi.updateSettings({ aiAccessEnabled, notificationsEnabled })
+      -> PATCH /users/me/settings
+      -> Backend updates user record
+
+---
+
+## 12. Privacy & Data Management
+
+```mermaid
+flowchart TD
+    A[Privacy screen] --> B{User action}
+    B -->|Clear Local Cache| C[clearLocalDataExceptSession]
+    C --> D[Delete local messages]
+    D --> E[Delete local analyses]
+    E --> F[Delete local conversations]
+    F --> G[Keep localSession]
+    G --> H[Alert: cleared]
+    B -->|Delete Account| I[Confirm dialog]
+    I --> J[DELETE /users/me]
+    J --> K[Backend deletes all data]
+    K --> L[Logout]
+    L --> M[Clear all local data]
+    M --> N[Navigate to Login]
+```
+
+### Data Scopes
+
+| Data | Location | Synced | Deletion |
+|------|----------|--------|----------|
+| User account | Backend PostgreSQL | - | DELETE /users/me |
+| Habits | Backend + Local | Yes | Archive first, then delete |
+| Categories | Backend + Local | Yes | Cannot delete if habits exist |
+| Commitments | Backend only | Yes | DELETE /commitments/:id |
+| Journal entries | Frontend only | No (finalized sessions only) | Clear local data |
+| Chat messages | Frontend only | No | Clear local data |
+| Completion logs | Backend + Local | Yes | Via habit deletion |
+| Push tokens | Backend | Yes | Auto-cleaned on logout |
+
+### Clear Local Data
+
+- `clearLocalDataExceptSession()` removes: messages, analyses, conversations
+- Keeps: localSession (for auto-login)
+- Does NOT affect backend data
+
+---
+
+## 13. Database Sync Flow
+
+```mermaid
+flowchart TD
+    A[Login / Store Session] --> B[syncUserData]
+    B --> C[Fetch categories from backend]
+    B --> D[Fetch habits from backend]
+    B --> E[Fetch commitments from backend]
+    B --> F[Fetch completions from backend]
+    C --> G[Upsert into localCategory]
+    D --> H[Upsert into localHabit]
+    E --> I[Upsert into localCommitment]
+    F --> J[Upsert into localCompletionLog]
+    K[Journal finalize] --> L[PATCH /conversations/session/:id/finalize]
+    L --> M[Backend stores session]
+    N[Socratic finalize] --> O[POST /habits]
+    O --> P[Backend creates habit]
+```
+
+### Sync Triggers
+
+| Trigger | Direction | Data |
+|---------|-----------|------|
+| Login | Backend to Frontend | Categories, habits, commitments, completions (last 3 months) |
+| Session finalize (journal) | Frontend to Backend | Session metadata + mood entries |
+| Session finalize (socratic) | Frontend to Backend | New habit creation |
+| Settings change | Frontend to Backend | AI access, notifications flags |
+
+### Sync Implementation
+
+`AuthProvider.syncUserData()` runs after login and after storing a new session:
+- Fetches `/categories`, `/habits`, `/commitments`, and `/habits/completions` in parallel
+- Upserts each record into local SQLite if not already present (matched by `serverId`)
+- Wrapped in try/catch to avoid blocking the UI on network failure
+
+### Net Listener
+
+- `useNetListener()` hook monitors network connectivity
+- Failed sync items stored locally in `syncQueue`
+- `SyncStatusBanner` shows red banner when sync failed
+- Retry button clears failed queue
+
+### Sync Queue Error Handling
+
+- `drainSyncQueue` uses explicit `if/else if/else` blocks for HTTP method selection
+- Unknown actions (e.g., `archive`, `undefined`) throw an error instead of silently falling through to `DELETE`
+- This prevents data loss from corrupted or unexpected queue entries
+
+---
+
+## 14. Session Finalize Flow
+
+```mermaid
+flowchart TD
+    A[onEndSession] --> B{type?}
+    B -->|reflective_journal| C[Load localEntryAnalysis]
+    C --> D[PATCH /conversations/session/:id/finalize]
+    D --> E[Backend stores session]
+    E --> F[Update localConversation status]
+    F --> G[Navigate to Home/Insights]
+    B -->|socratic_questioning| H[Load last assistant message]
+    H --> I[Parse JSON from reply]
+    I --> J{Has habit_title?}
+    J -->|Yes| K[POST /habits]
+    K --> L[Backend creates habit]
+    L --> M[Update localConversation status]
+    M --> N[Navigate to Home/Habits]
+    J -->|No| M
+```
+
+### Finalize Comparison
+
+| Aspect | Reflective Journal | Socratic Questioning |
+|--------|-------------------|---------------------|
+| Backend call | `PATCH /conversations/session/:id/finalize` | `POST /habits` |
+| Data sent | Session metadata + mood entries | New habit from parsed JSON |
+| Backend creates | Journal entries | Habit record |
+| Navigation | Home / Insights | Home / Habits |
+
+### Socratic Finalize Details
+
+- Parses last assistant message for JSON containing `habit_title`, `core_value`, `plan_type`, `category_id`, `commitment`, `commitment_intensity`, and `schedule`
+- Creates habit via `habitsApi.create` with all parsed fields
+- If `category_id` is missing, fetches user categories; if none exist, creates a "Default" category and assigns the habit to it
+- If `commitment` is false or schedule values are missing, sends `null` for optional commitment fields and no calendar commitment is created
+- If habit creation fails, the error is propagated to the UI and the conversation is **not** marked as `finalized`
+- Updates local conversation status to `finalized` only on success
+
+---
+
+## 15. Backend API Endpoints
+
+```mermaid
+flowchart LR
+    A[authApi] --> AA[AuthController /users]
+    B[habitsApi] --> BB[HabitController /habits]
+    C[categoriesApi] --> CC[CategoryController /categories]
+    D[commitmentsApi] --> DD[CommitmentsController /commitments]
+    E[conversationsApi] --> EE[ConversationController /conversations]
+    F[usersApi] --> AA
+    G[devicesApi] --> GG[DevicesController /devices]
+    H[notificationsApi] --> HH[NotificationsController /notifications]
+```
+
+### Endpoints Reference
+
+| Module | Method | Endpoint | Guard | Description |
+|--------|----------|-------|-------------|
+| **Auth** | POST | `/users/auth/register` | None | Register user |
+| | POST | `/users/auth/login` | None | Login |
+| | POST | `/users/auth/refresh` | JwtRefresh | Refresh token |
+| | POST | `/users/auth/logout` | JwtAuth | Logout |
+| | POST | `/users/auth/google/token` | None | Google login |
+| | POST | `/users/auth/verify-email` | None | Verify email |
+| | POST | `/users/auth/forgot-password` | None | Reset request |
+| | POST | `/users/auth/reset-password` | JwtAuth | Reset password |
+| | POST | `/users/consent` | JwtAuth | Submit consent |
+| | GET | `/users/me` | JwtAuth | Get profile |
+| | PATCH | `/users/me/settings` | JwtAuth | Update settings |
+| | DELETE | `/users/me` | JwtAuth | Delete account |
+| **Habits** | GET | `/habits` | JwtAuth | List habits |
+| | POST | `/habits` | JwtAuth | Create habit (needs categoryId) |
+| | PATCH | `/habits/:id` | JwtAuth | Update habit |
+| | PATCH | `/habits/:id/archive` | JwtAuth | Archive habit |
+| | PATCH | `/habits/:id/unarchive` | JwtAuth | Unarchive habit |
+| | POST | `/habits/:id/complete` | JwtAuth | Complete habit |
+| | POST | `/habits/sync` | JwtAuth | Sync completions |
+| | GET | `/habits/achievements` | JwtAuth | Get achievements |
+| | GET | `/habits/completions` | JwtAuth | Get completions in range (validates date format) |
+| **Categories** | GET | `/categories` | JwtAuth | List categories |
+| | POST | `/categories` | JwtAuth | Create category |
+| | PATCH | `/categories/:id` | JwtAuth | Update category |
+| | DELETE | `/categories/:id` | JwtAuth | Delete (no habits attached) |
+| **Commitments** | GET | `/commitments` | JwtAuth | List commitments |
+| | POST | `/commitments` | JwtAuth | Create commitment |
+| | GET | `/commitments/range` | JwtAuth | Get by date range |
+| | GET | `/commitments/:id` | JwtAuth | Get one |
+| | PATCH | `/commitments/:id` | JwtAuth | Update |
+| | DELETE | `/commitments/:id` | JwtAuth | Delete |
+| **Conversations** | POST | `/conversations/session` | JwtAuth | Start session |
+| | PATCH | `/conversations/session/:id/finalize` | JwtAuth | Finalize session |
+| | GET | `/conversations/safety-check` | None | Get safety tree |
+| **Models** | GET | `/models/qwen2.5-1.5b-instruct-q4_k_m.gguf` | None | Download GGUF model |
+| | GET | `/models/model_quantized.onnx` | None | Download BERT ONNX model (EN) |
+| | GET | `/models/arabert_model_quantized.onnx` | None | Download AraBERT ONNX model (AR) |
+| **Classifier Models** | Backend download | `GET /models/model_quantized.onnx` | EN sentiment |
+| | Backend download | `GET /models/arabert_model_quantized.onnx` | AR sentiment |
+| **Devices** | PATCH | `/devices/token` | JwtAuth | Update push token |
+| **Notifications** | POST | `/notifications/test` | JwtAuth | Send test push |
+
+---
+
+## Architecture Notes
+
+- **Frontend:** React Native (Expo SDK 57, RN 0.86) with Expo Dev Client
+- **Backend:** NestJS (REST API + Prisma ORM)
+- **Local DB:** expo-sqlite (via Drizzle ORM) for offline-first data
+- **Auth:** JWT tokens in SecureStore; auto-refresh on 401
+- **LLM:** Local Qwen2.5-1.5B via llama.rn (GGUF model, ~1.1GB)
+- **LLM Fallback:** MockLlmService provides keyword-based responses when real model download/init fails
+- **STT/TTS:** Mock implementations only (no real speech recognition/synthesis in current build)
+- **Classifier:** onnxruntime-react-native + BERT/AraBERT ONNX models downloaded from backend at runtime; falls back to MockClassifier on failure
+- **Notifications:** Expo Push API via ExpoPushAdapter (replaces FCM)
+- **Cron:** Backend runs hourly notification check for daily reminders at 18:00 local time
+- **API client:** Axios with JWT interceptor for auth + auto-retry on token refresh
+- **Config:** Backend URL from EXPO_PUBLIC_API_URL env var in .env file

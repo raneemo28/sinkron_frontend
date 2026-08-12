@@ -1,0 +1,37 @@
+import { db } from '../client';
+import { localHabit, localCategory, localCompletionLog, localStreak, localBadge, localUserBadge, localConversation, localMessage, localEntryAnalysis, syncQueue, localCommitment, localSession } from '../schema';
+import { sql } from 'drizzle-orm';
+
+const TABLES_TO_CLEAR = [
+  localMessage,
+  localEntryAnalysis,
+  localConversation,
+  localCompletionLog,
+  localStreak,
+  localBadge,
+  localUserBadge,
+  localHabit,
+  localCategory,
+  localCommitment,
+  syncQueue,
+];
+
+const TABLES_TO_PRESERVE = [
+  localSession,
+];
+
+export async function clearAllLocalData() {
+  await db.transaction(async (tx) => {
+    for (const table of TABLES_TO_CLEAR) {
+      await tx.delete(table);
+    }
+  });
+}
+
+export async function clearLocalDataExceptSession() {
+  await db.transaction(async (tx) => {
+    for (const table of TABLES_TO_CLEAR) {
+      await tx.delete(table);
+    }
+  });
+}

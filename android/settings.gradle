@@ -1,0 +1,88 @@
+pluginManagement {
+  def reactNativeGradlePlugin = new File(
+    providers.exec {
+      workingDir(rootDir)
+      commandLine("node", "--print", "require.resolve('@react-native/gradle-plugin/package.json', { paths: [require.resolve('react-native/package.json')] })")
+    }.standardOutput.asText.get().trim()
+  ).getParentFile().absolutePath
+  includeBuild(reactNativeGradlePlugin)
+  
+  def expoPluginsPath = new File(
+    providers.exec {
+      workingDir(rootDir)
+      commandLine("node", "--print", "require.resolve('expo-modules-autolinking/package.json', { paths: [require.resolve('expo/package.json')] })")
+    }.standardOutput.asText.get().trim(),
+    "../android/expo-gradle-plugin"
+  ).absolutePath
+  includeBuild(expoPluginsPath)
+}
+
+plugins {
+  id("com.facebook.react.settings")
+  id("expo-autolinking-settings")
+}
+
+extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
+  if (System.getenv('EXPO_USE_COMMUNITY_AUTOLINKING') == '1') {
+    ex.autolinkLibrariesFromCommand()
+  } else {
+    ex.autolinkLibrariesFromCommand(expoAutolinking.rnConfigCommand)
+  }
+}
+expoAutolinking.useExpoModules()
+
+rootProject.name = 'Sinkron'
+
+dependencyResolutionManagement {
+  repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
+  repositories {
+    google()
+    mavenCentral()
+    maven { url 'https://dl.google.com/dl/android/maven2/' }
+    maven { url 'https://www.jitpack.io' }
+    def nodeModules = new File(rootDir.getParentFile(), "node_modules")
+    if (nodeModules.exists()) {
+      nodeModules.eachDir { moduleDir ->
+        def localMaven = new File(moduleDir, "local-maven-repo")
+        if (localMaven.exists() && localMaven.isDirectory()) {
+          maven { url localMaven }
+        }
+      }
+    }
+  }
+}
+def sdkPath = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+if (!sdkPath) {
+  def existingProps = new File(rootDir, 'local.properties')
+  if (existingProps.exists()) {
+    def props = new Properties()
+    existingProps.withInputStream { props.load(it) }
+    sdkPath = props.getProperty('sdk.dir')
+  }
+}
+if (!sdkPath) {
+  def commonPaths = [
+    "${System.getProperty('user.home')}/AppData/Local/Android/Sdk",
+    "C:/Users/Asus/AppData/Local/Android/Sdk"
+  ]
+  for (p in commonPaths) {
+    if (new File(p).exists()) {
+      sdkPath = p
+      break
+    }
+  }
+}
+if (sdkPath) {
+  def localProps = new File(rootDir, 'local.properties')
+  if (!localProps.exists()) {
+    localProps.text = "sdk.dir=${sdkPath.replace('\\', '/')}\n"
+    println "[settings.gradle] Created local.properties with sdk.dir=${sdkPath}"
+  }
+} else {
+  println "[settings.gradle] WARNING: ANDROID_HOME not set and SDK not found at common paths"
+}
+
+expoAutolinking.useExpoVersionCatalog()
+
+include ':app'
+includeBuild(expoAutolinking.reactNativeGradlePlugin)
