@@ -46,11 +46,11 @@ export default function RootNavigator() {
   if (!user) {
     return (
       <Stack screenOptions={{ headerShown: false }} initialRouteName="Login">
-        <StackScreen name="VerifyEmail" component={VerifyEmailScreen} />
         <StackScreen name="Login" component={LoginScreen} />
         <StackScreen name="Register" component={RegisterScreen} />
         <StackScreen name="ForgotPassword" component={ForgotPasswordScreen} />
         <StackScreen name="ResetPassword" component={ResetPasswordScreen} />
+        <StackScreen name="VerifyEmail" component={VerifyEmailScreen} />
       </Stack>
     );
   }

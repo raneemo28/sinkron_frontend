@@ -47,6 +47,9 @@
         "deleteForever": "Delete Forever",
         "restore": "Restore",
         "noArchivedHabits": "No archived habits.",
+        "archivedSubtitle": "Restore or permanently delete archived habits",
+        "details": "Details",
+        "addHabit": "+ Add Habit",
         "completed": "completed"
     },
     "categories": {
@@ -137,7 +140,9 @@
         "eveningCheckin": "Evening check-in",
         "aiDisabledTitle": "AI Access Disabled",
         "aiDisabledBody": "Enable AI Access in Account Settings to use the reflective journal.",
-        "aiDisabledButton": "Go to Settings"
+        "aiDisabledButton": "Go to Settings",
+        "comingSoon": "Coming Soon",
+        "fullHistoryComingSoon": "Full conversation history will be available here soon."
     },
     "calendar": {
         "calendar": "Calendar",
@@ -219,7 +224,8 @@
         "emailVerifiedSuccess": "Your email has been verified successfully! You can now log in.",
         "verificationFailed": "Verification Failed",
         "invalidOrExpiredToken": "The verification link is invalid or has expired.",
-        "continueToLogin": "Continue to Login"
+        "continueToLogin": "Continue to Login",
+        "signOut": "Sign Out"
     },
     "profile": {
         "languageChanged": "Language Changed",

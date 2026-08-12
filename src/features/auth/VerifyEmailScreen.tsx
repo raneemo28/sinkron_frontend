@@ -9,12 +9,18 @@ type VerifyEmailScreenRoute = { params?: { token?: string } };
 type VerifyEmailScreenNavigation = { navigate: (screen: string, params?: object) => void };
 
 export default function VerifyEmailScreen({ navigation, route }: { navigation: VerifyEmailScreenNavigation; route: VerifyEmailScreenRoute }) {
-  const { verifyEmail } = useAuth();
+  const { verifyEmail, user, consentGiven } = useAuth();
   const { t } = useTranslation();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('');
 
   const token = route?.params?.token;
+
+  const getNextScreen = () => {
+    if (user && consentGiven) return 'Main';
+    if (user) return 'Consent';
+    return 'Login';
+  };
 
   useEffect(() => {
     if (!token) {
@@ -37,14 +43,14 @@ export default function VerifyEmailScreen({ navigation, route }: { navigation: V
         setStatus('error');
         setMessage(extractErrorMessage(e, t('auth.invalidOrExpiredToken', 'The verification link is invalid or has expired.')));
       });
-  }, [token]);
+  }, [token, verifyEmail]);
 
   const backArrow = (lang: string) => lang === 'ar' ? '→' : '←';
 
   return (
     <View style={[styles.container, { paddingTop: spacing.lg, paddingBottom: spacing.lg }]}>
       <View style={styles.navbar}>
-        <TouchableOpacity style={styles.navBack} onPress={() => navigation.navigate('Login')}>
+        <TouchableOpacity style={styles.navBack} onPress={() => navigation.navigate(getNextScreen())}>
           <Text style={styles.navBackText}>{backArrow(t('language', 'en'))}</Text>
         </TouchableOpacity>
         <View style={styles.navbarTitleRow}>
@@ -67,7 +73,7 @@ export default function VerifyEmailScreen({ navigation, route }: { navigation: V
               {status === 'success' ? t('auth.emailVerified', 'Email Verified') : t('auth.verificationFailed', 'Verification Failed')}
             </Text>
             <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
-            <TouchableOpacity style={styles.button} onPress={() => navigation.navigate('Login')}>
+            <TouchableOpacity style={styles.button} onPress={() => navigation.navigate(getNextScreen())}>
               <Text style={styles.buttonText}>{t('auth.continueToLogin', 'Continue to Login')}</Text>
             </TouchableOpacity>
           </>
