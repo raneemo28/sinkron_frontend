@@ -7,6 +7,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, spacing, typography } from '../../design-system/tokens';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 
 type InsightsStackParamList = {
   InsightsHome: undefined;
@@ -18,15 +19,16 @@ type NavigationProp = NativeStackNavigationProp<InsightsStackParamList>;
 
 function InsightsHome() {
   const navigation = useNavigation<NavigationProp>();
+  const { t } = useTranslation();
 
   const items = [
-    { name: 'Calendar', label: 'Calendar', icon: 'calendar' as const, description: 'View and manage your weekly commitments' },
-    { name: 'Badges', label: 'Badges', icon: 'trophy' as const, description: 'View your achievements and badges' },
+    { name: 'Calendar', label: t('insights.calendar'), icon: 'calendar' as const, description: t('insights.calendarDescription') },
+    { name: 'Badges', label: t('insights.badges'), icon: 'trophy' as const, description: t('insights.badgesDescription') },
   ];
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Insights</Text>
+      <Text style={styles.title}>{t('insights.insights')}</Text>
       <View style={styles.grid}>
         {items.map((item) => (
           <TouchableOpacity

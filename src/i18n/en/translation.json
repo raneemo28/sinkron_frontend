@@ -21,6 +21,13 @@
         "insights": "Insights",
         "profile": "Profile"
     },
+    "insights": {
+        "insights": "Insights",
+        "calendar": "Calendar",
+        "calendarDescription": "View and manage your weekly commitments",
+        "badges": "Badges",
+        "badgesDescription": "View your achievements and badges"
+    },
     "habits": {
         "myHabits": "My Habits",
         "noHabitsYet": "No habits yet. Tap + to create one.",
@@ -49,7 +56,7 @@
         "noArchivedHabits": "No archived habits.",
         "archivedSubtitle": "Restore or permanently delete archived habits",
         "details": "Details",
-        "addHabit": "+ Add Habit",
+        "addHabit": " Add Habit",
         "completed": "completed"
     },
     "categories": {
@@ -82,7 +89,9 @@
         "monthChampion": "Reach a 30-day best streak",
         "thinker": "Have 10 conversations",
         "explorer": "Create your first commitment",
-        "communicator": "Log 5 journal entries"
+        "communicator": "Log 5 journal entries",
+        "subtitle": "Track your achievements",
+        "noBadgesYet": "No badges yet."
     },
     "dashboard": {
         "dashboard": "Dashboard",
@@ -109,11 +118,14 @@
         "run": "Run",
         "testInput": "Test input...",
         "keepUpMomentum": "Keep up the momentum!",
-        "ofDays": "{{completed}} of {{total}} days"
+        "ofDays": "{{completed}} of {{total}} days",
+        "insightsSubtitle": "Track your progress and stay consistent",
+        "moodLow": "Low",
+        "moodHigh": "High"
     },
     "journal": {
         "journal": "Journal",
-        "newCheckin": "+ New Check-in",
+        "newCheckin": "New Check-in",
         "send": "Send",
         "typeMessage": "Type a message...",
         "voiceError": "Voice Error",

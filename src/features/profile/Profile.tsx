@@ -70,15 +70,15 @@ export default function Profile({ navigation }: { navigation: ProfileNavigation 
       {
         text: t('common.delete'),
         style: 'destructive',
-              onPress: async () => {
-                 try {
-                   await usersApi.deleteAccount({ confirm: true });
-                   await logout();
-                   Alert.alert(t('profile.accountDeleted'), t('profile.accountDeletedMessage'));
-                 } catch (e) {
-                   Alert.alert(t('common.error'), extractErrorMessage(e, t('profile.failedDeleteAccount')));
-                 }
-             },
+        onPress: async () => {
+          try {
+            await usersApi.deleteAccount({ confirm: true });
+            await logout();
+            Alert.alert(t('profile.accountDeleted'), t('profile.accountDeletedMessage'));
+          } catch (e) {
+            Alert.alert(t('common.error'), extractErrorMessage(e, t('profile.failedDeleteAccount')));
+          }
+        },
       },
     ]);
   }
@@ -122,17 +122,6 @@ export default function Profile({ navigation }: { navigation: ProfileNavigation 
           <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate('NotificationsScreen')}>
-          <View style={[styles.menuIcon, { backgroundColor: colors.accentOrange + '20' }]}>
-            <Ionicons name="notifications-outline" size={20} color={colors.accentOrange} />
-          </View>
-          <View style={styles.menuTextContainer}>
-            <Text style={styles.menuTitle}>{t('profile.notifications')}</Text>
-            <Text style={styles.menuSubtitle}>{t('notifications.receiveReminders')}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
-        </TouchableOpacity>
-
         <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate('PrivacyScreen')}>
           <View style={[styles.menuIcon, { backgroundColor: colors.accentGreen + '20' }]}>
             <Ionicons name="shield-outline" size={20} color={colors.accentGreen} />
@@ -150,10 +139,7 @@ export default function Profile({ navigation }: { navigation: ProfileNavigation 
           <View style={styles.menuTextContainer}>
             <Text style={styles.menuTitle}>{t('profile.appearance')}</Text>
           </View>
-          <View style={styles.menuRight}>
-            <Text style={styles.languageText}>{settings?.language === 'ar' ? 'العربية' : 'English'}</Text>
-            <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
-          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
         </TouchableOpacity>
       </View>
 
@@ -192,8 +178,6 @@ const styles = StyleSheet.create({
   menuTextContainer: { flex: 1 },
   menuTitle: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
   menuSubtitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  menuRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  languageText: { fontSize: 13, color: colors.accentBlue, fontWeight: '600' },
   outlineBtn: { padding: spacing.md, borderRadius: radii.md, alignItems: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, marginBottom: spacing.sm },
   outlineBtnText: { color: colors.textPrimary, fontWeight: '600', fontSize: 15 },
   signOutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, marginBottom: spacing.sm },

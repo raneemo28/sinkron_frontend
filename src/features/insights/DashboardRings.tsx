@@ -87,7 +87,7 @@ export default function DashboardRings({ navigation }: { navigation: { navigate:
     <ScrollView style={styles.container}>
       <View style={styles.topHeader}>
         <Text style={styles.headerTitle}>{t('dashboard.dashboard')}</Text>
-        <Text style={styles.headerSubtitle}>{t('dashboard.insightsSubtitle', 'Track your progress and stay consistent')}</Text>
+        <Text style={styles.headerSubtitle}>{t('dashboard.insightsSubtitle')}</Text>
       </View>
 
       <View style={styles.segmentRow}>

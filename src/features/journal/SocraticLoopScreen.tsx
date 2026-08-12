@@ -3,7 +3,7 @@ import { View, Text, TextInput, FlatList, StyleSheet, TouchableOpacity } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../design-system/tokens';
 import { ChatBubble } from '../../design-system/ChatBubble';
-import SafetyModal from '../../design-system/SafetyModal';
+import { CrisisCard } from '../../design-system/CrisisCard';
 import { useNetListener } from '../../sync/netListener';
 import { detectWritingDirection } from '../../i18n/writingDirection';
 import { useTranslation } from 'react-i18next';
@@ -56,7 +56,7 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
         <View style={styles.headerRight} />
       </View>
 
-      {risk && <SafetyModal onDismiss={() => setRisk(false)} />}
+      {risk && <CrisisCard onDismiss={() => setRisk(false)} />}
 
       <FlatList
         ref={flatListRef}

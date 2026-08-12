@@ -33,7 +33,7 @@ export default function Calendar() {
     }
   }
 
-  async function handleCreate(title: string, durationStr: string) {
+  async function handleCreate(title: string, durationStr: string, intensity: number) {
     if (!selectedSlot) return;
     const duration = Number(durationStr) || CALENDAR.DEFAULT_DURATION_MINUTES;
     const startMinutes = parseHourToMinutes(selectedSlot.hour);
@@ -50,7 +50,7 @@ export default function Calendar() {
       return;
     }
 
-    await createCommitment({ title, startTime, endTime, daysOfWeek: selectedSlot.day });
+    await createCommitment({ title, startTime, endTime, daysOfWeek: selectedSlot.day, intensity });
     setShowCreate(false);
     setSelectedSlot(null);
     await loadCommitments();

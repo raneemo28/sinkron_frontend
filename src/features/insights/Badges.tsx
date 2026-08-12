@@ -59,7 +59,7 @@ export default function Badges() {
       <View style={styles.headerRow}>
         <View>
           <Text style={styles.header}>{t('badges.badges')}</Text>
-          <Text style={styles.headerSubtitle}>{t('badges.subtitle', 'Track your achievements')}</Text>
+          <Text style={styles.headerSubtitle}>{t('badges.subtitle')}</Text>
         </View>
         <TouchableOpacity style={styles.checkBtn} onPress={handleCheckUnlocks}>
           <Ionicons name="refresh" size={18} color={colors.textInverse} />

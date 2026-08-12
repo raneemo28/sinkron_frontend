@@ -22,6 +22,13 @@
         "insights": "الرؤى",
         "profile": "الملف الشخصي"
     },
+    "insights": {
+        "insights": "الرؤى",
+        "calendar": "التقويم",
+        "calendarDescription": "عرض وإدارة التزاماتك الأسبوعية",
+        "badges": "الشارات",
+        "badgesDescription": "عرض إنجازاتك وشاراتك"
+    },
     "habits": {
         "myHabits": "عاداتي",
         "noHabitsYet": "لا توجد عادات بعد. اضغط + لإنشاء واحدة.",
@@ -83,7 +90,9 @@
         "monthChampion": "حقق أفضل سلسلة لمدة 30 يوم",
         "thinker": "أجرِ 10 محادثات",
         "explorer": "أنشئ أول التزام لك",
-        "communicator": "سجّل 5 إدخالات في اليوميات"
+        "communicator": "سجّل 5 إدخالات في اليوميات",
+        "subtitle": "تتبع إنجازاتك",
+        "noBadgesYet": "لا توجد شارات بعد."
     },
     "dashboard": {
         "dashboard": "لوحة المعلومات",
@@ -110,7 +119,10 @@
         "run": "تشغيل",
         "testInput": "إدخال تجريبي...",
         "keepUpMomentum": "استمر في الزخم!",
-        "ofDays": "{{completed}} من {{total}} يوم"
+        "ofDays": "{{completed}} من {{total}} يوم",
+        "insightsSubtitle": "تتبع تقدمك وحافظ على الاستمرارية",
+        "moodLow": "منخفض",
+        "moodHigh": "مرتفع"
     },
     "journal": {
         "journal": "اليوميات",

@@ -7,7 +7,7 @@ import { Commitment } from './Calendar.utils';
 export interface CommitmentModalProps {
   title: string;
   commitment?: Commitment;
-  onCreate?: (title: string, durationStr: string) => Promise<void>;
+  onCreate?: (title: string, durationStr: string, intensity: number) => Promise<void>;
   onUpdate?: (id: string, title: string, startTime: string, endTime: string, daysOfWeek: string, intensity: number) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
   onClose: () => void;
@@ -41,7 +41,8 @@ export function CommitmentModal({ title, commitment, onCreate, onUpdate, onDelet
       const intensityNum = Math.max(1, Math.min(10, Number(intensity) || 1));
       await onUpdate(commitment.id, titleVal, startTime, endTime, commitment.daysOfWeek, intensityNum);
     } else if (onCreate) {
-      await onCreate(titleVal, duration);
+      const intensityNum = Math.max(1, Math.min(10, Number(intensity) || 1));
+      await onCreate(titleVal, duration, intensityNum);
     }
   }
 
@@ -77,16 +78,14 @@ export function CommitmentModal({ title, commitment, onCreate, onUpdate, onDelet
           onChangeText={setDuration}
           placeholderTextColor={colors.textSecondary}
         />
-        {isEdit && (
-          <TextInput
-            style={styles.input}
-            placeholder={t('calendar.intensity')}
-            keyboardType="numeric"
-            value={intensity}
-            onChangeText={setIntensity}
-            placeholderTextColor={colors.textSecondary}
-          />
-        )}
+        <TextInput
+          style={styles.input}
+          placeholder={t('calendar.intensity')}
+          keyboardType="numeric"
+          value={intensity}
+          onChangeText={setIntensity}
+          placeholderTextColor={colors.textSecondary}
+        />
         <View style={styles.modalActions}>
           {isEdit && (
             <TouchableOpacity style={[styles.modalBtn, styles.deleteBtn]} onPress={handleDelete}>

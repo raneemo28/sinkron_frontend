@@ -13,7 +13,7 @@ export async function getCommitments() {
   return db.query.localCommitment.findMany();
 }
 
-export async function createCommitment(commitment: { habitId?: string; title: string; startTime: string; endTime: string; daysOfWeek: string }) {
+export async function createCommitment(commitment: { habitId?: string; title: string; startTime: string; endTime: string; daysOfWeek: string; intensity?: number }) {
   const id = createId();
   const duration = computeDuration(commitment.startTime, commitment.endTime);
   const payload = {
@@ -21,11 +21,12 @@ export async function createCommitment(commitment: { habitId?: string; title: st
     scheduledTime: commitment.startTime,
     duration,
     daysOfWeek: commitment.daysOfWeek,
-    intensity: 1,
+    intensity: commitment.intensity ?? 1,
   };
-  await db.insert(localCommitment).values({ id, ...commitment, isSynced: false });
+  const { intensity: _intensity, ...dbCommitment } = commitment as any;
+  await db.insert(localCommitment).values({ id, ...dbCommitment, isSynced: false });
   await db.insert(syncQueue).values({ id: createId(), entityType: 'local_commitment', entityId: id, action: 'create', payload: JSON.stringify(payload) });
-  return { id, ...commitment };
+  return { id, ...dbCommitment };
 }
 
 export async function deleteCommitment(id: string) {

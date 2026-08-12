@@ -2,6 +2,7 @@ import { db } from '../db/client';
 import { syncQueue as syncQueueTable, localCompletionLog, localHabit, localCategory, localCommitment, localConversation } from '../db/schema';
 import { eq, sql } from 'drizzle-orm';
 import api from '../api/client';
+import { commitmentsApi } from '../api/commitments.api';
 import { AxiosResponse, AxiosError } from 'axios';
 import { SYNC } from '../constants';
 
@@ -54,9 +55,9 @@ const categoryHandlers: Record<string, (payload: unknown, entityId: string) => P
 };
 
 const commitmentHandlers: Record<string, (payload: unknown, entityId: string) => Promise<AxiosResponse>> = {
-  create: (payload) => api.post('/commitments', payload as CommitmentSyncPayload),
-  update: (payload, entityId) => api.patch(`/commitments/${entityId}`, payload as CommitmentSyncPayload),
-  delete: (_payload, entityId) => api.delete(`/commitments/${entityId}`),
+  create: (payload) => commitmentsApi.create(payload as CommitmentSyncPayload),
+  update: (payload, entityId) => commitmentsApi.update(entityId, payload as CommitmentSyncPayload),
+  delete: (_payload, entityId) => commitmentsApi.delete(entityId),
 };
 
 export function mapLocalCommitmentToBackend(localData: unknown): CommitmentSyncPayload {

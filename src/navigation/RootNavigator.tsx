@@ -30,7 +30,9 @@ function MainScreen() {
           <SyncStatusBanner />
         </View>
       </View>
-      <AppTabs />
+      <View style={{ flex: 1 }}>
+        <AppTabs />
+      </View>
     </View>
   );
 }

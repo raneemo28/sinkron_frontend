@@ -3,7 +3,7 @@ import { View, Text, TextInput, FlatList, StyleSheet, TouchableOpacity } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../design-system/tokens';
 import { ChatBubble } from '../../design-system/ChatBubble';
-import SafetyModal from '../../design-system/SafetyModal';
+import { CrisisCard } from '../../design-system/CrisisCard';
 import { useNetListener } from '../../sync/netListener';
 import { detectWritingDirection } from '../../i18n/writingDirection';
 import { useTranslation } from 'react-i18next';
@@ -58,8 +58,8 @@ export default function ConversationScreen({ route, navigation }: { route: Conve
       </View>
 
       {risk && (
-        <View style={styles.crisisWrapper}>
-          <SafetyModal onDismiss={() => setRisk(false)} />
+        <View style={styles.crisisOverlay}>
+          <CrisisCard onDismiss={() => setRisk(false)} />
         </View>
       )}
 
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.textInverse, ...typography.h3 },
   headerRight: { width: 40 },
-  crisisWrapper: { padding: spacing.md },
+  crisisOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
   summaryCard: { margin: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
   summaryTitle: { ...typography.h3, color: colors.textPrimary, marginBottom: spacing.sm },
   summaryText: { ...typography.body, color: colors.textSecondary, marginTop: spacing.xs },

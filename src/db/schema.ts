@@ -43,6 +43,7 @@ export const localCommitment = sqliteTable('local_commitment', {
   startTime: text('start_time').notNull(),
   endTime: text('end_time').notNull(),
   daysOfWeek: text('days_of_week').notNull(),
+  intensity: integer('intensity').notNull().default(1),
   isSynced: integer('is_synced', { mode: 'boolean' }).notNull().default(false),
   serverId: text('server_id'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),

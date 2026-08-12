@@ -26,8 +26,8 @@ export default function AccountSettings() {
 
   async function handleSave() {
     try {
-      await settings.update({ aiAccessEnabled: aiAccess, notificationsEnabled: notificationsEnabled });
-      await usersApi.updateSettings({ aiAccessEnabled: aiAccess, notificationsEnabled: notificationsEnabled });
+      await settings.update({ aiAccessEnabled: aiAccess, notificationsEnabled });
+      await usersApi.updateSettings({ aiAccessEnabled: aiAccess, notificationsEnabled });
       Alert.alert(t('accountSettings.saved'), t('accountSettings.settingsUpdated'));
     } catch (e) {
       Alert.alert(t('common.error'), extractErrorMessage(e, t('accountSettings.failedUpdateSettings')));

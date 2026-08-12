@@ -69,7 +69,7 @@ export default function EmotionalTrend({ range = 'weekly' }: EmotionalTrendProps
               onPress={() => { setCurrentRange(r); loadData(r); }}
             >
               <Text style={[styles.segmentText, currentRange === r && styles.segmentTextActive]}>
-                {r[0].toUpperCase() + r.slice(1)}
+                {t(`dashboard.${r}`)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -87,8 +87,8 @@ export default function EmotionalTrend({ range = 'weekly' }: EmotionalTrendProps
         ))}
       </Svg>
       <View style={styles.legend}>
-        <Text style={styles.legendText}>-1 (low)</Text>
-        <Text style={styles.legendText}>+1 (high)</Text>
+        <Text style={styles.legendText}>-1 ({t('dashboard.moodLow')})</Text>
+        <Text style={styles.legendText}>+1 ({t('dashboard.moodHigh')})</Text>
       </View>
     </View>
   );
