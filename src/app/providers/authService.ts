@@ -64,27 +64,26 @@ export async function checkSession(): Promise<AuthState | null> {
 export async function storeSession(data: LoginResponse): Promise<AuthState> {
   await SecureStore.setItemAsync('access_token', data.accessToken);
   await SecureStore.setItemAsync('refresh_token', data.refreshToken);
-  try {
-    const userId = data?.user?.id;
-    if (userId) {
+
+  const userId = data?.user?.id;
+
+  if (userId) {
+    try {
       await db.insert(localSession).values({
         id: generateUuid(),
         userId,
         accessToken: data.accessToken,
         refreshToken: data.refreshToken,
-      }).onConflictDoNothing();
+      });
+    } catch (e) {
+      console.error('Failed to store session in DB:', e);
     }
-  } catch (e) {
-    console.error('Failed to store session:', e);
-  }
 
-  const userId = data?.user?.id;
-  const previousUserId = await SecureStore.getItemAsync('user_id');
+    const previousUserId = await SecureStore.getItemAsync('user_id');
 
-  if (previousUserId && previousUserId !== userId) {
-    await SecureStore.deleteItemAsync('consent_given');
-  }
-  if (userId) {
+    if (previousUserId && previousUserId !== userId) {
+      await SecureStore.deleteItemAsync('consent_given');
+    }
     await SecureStore.setItemAsync('user_id', userId);
   }
 

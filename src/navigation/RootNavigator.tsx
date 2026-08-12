@@ -43,23 +43,31 @@ export default function RootNavigator() {
     return <SplashScreen />;
   }
 
-  const initialRoute = !user ? 'Login' : !consentGiven ? 'Consent' : 'Main';
+  if (!user) {
+    return (
+      <Stack screenOptions={{ headerShown: false }} initialRouteName="Login">
+        <StackScreen name="VerifyEmail" component={VerifyEmailScreen} />
+        <StackScreen name="Login" component={LoginScreen} />
+        <StackScreen name="Register" component={RegisterScreen} />
+        <StackScreen name="ForgotPassword" component={ForgotPasswordScreen} />
+        <StackScreen name="ResetPassword" component={ResetPasswordScreen} />
+      </Stack>
+    );
+  }
+
+  if (!consentGiven) {
+    return (
+      <Stack screenOptions={{ headerShown: false }} initialRouteName="Consent">
+        <StackScreen name="Consent" component={ConsentScreen} />
+        <StackScreen name="VerifyEmail" component={VerifyEmailScreen} />
+      </Stack>
+    );
+  }
 
   return (
-    <Stack screenOptions={{ headerShown: false }} initialRouteName={initialRoute}>
+    <Stack screenOptions={{ headerShown: false }} initialRouteName="Main">
+      <StackScreen name="Main" component={MainScreen} />
       <StackScreen name="VerifyEmail" component={VerifyEmailScreen} />
-      {!user ? (
-        <>
-          <StackScreen name="Login" component={LoginScreen} />
-          <StackScreen name="Register" component={RegisterScreen} />
-          <StackScreen name="ForgotPassword" component={ForgotPasswordScreen} />
-          <StackScreen name="ResetPassword" component={ResetPasswordScreen} />
-        </>
-      ) : !consentGiven ? (
-        <StackScreen name="Consent" component={ConsentScreen} />
-      ) : (
-        <StackScreen name="Main" component={MainScreen} />
-      )}
     </Stack>
   );
 }
