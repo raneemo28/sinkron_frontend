@@ -27,9 +27,14 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../../../navigation/RootStackParamList';
+
 describe('LoginScreen', () => {
+  const mockNavigation = { navigate: jest.fn(), goBack: jest.fn() } as unknown as NativeStackNavigationProp<RootStackParamList, 'Login'>;
+
   it('should not call login when fields are empty', async () => {
-    const { getByText } = render(<LoginScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() }} />);
+    const { getByText } = render(<LoginScreen navigation={mockNavigation} />);
     const signInButton = getByText(/auth\.signIn/);
     fireEvent.press(signInButton);
     await waitFor(() => {
@@ -38,7 +43,7 @@ describe('LoginScreen', () => {
   });
 
   it('should render without crashing', () => {
-    const { getByText } = render(<LoginScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() }} />);
+    const { getByText } = render(<LoginScreen navigation={mockNavigation} />);
     expect(getByText('auth.welcomeBack')).toBeTruthy();
   });
 });

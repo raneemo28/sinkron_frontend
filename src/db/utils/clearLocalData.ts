@@ -21,7 +21,7 @@ const TABLES_TO_PRESERVE = [
 ];
 
 export async function clearAllLocalData() {
-  await db.transaction(async (tx) => {
+  await db.transaction(async (tx: any) => {
     for (const table of TABLES_TO_CLEAR) {
       await tx.delete(table);
     }
@@ -29,7 +29,7 @@ export async function clearAllLocalData() {
 }
 
 export async function clearLocalDataExceptSession() {
-  await db.transaction(async (tx) => {
+  await db.transaction(async (tx: any) => {
     for (const table of TABLES_TO_CLEAR) {
       await tx.delete(table);
     }

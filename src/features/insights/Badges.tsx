@@ -4,6 +4,7 @@ import { colors, spacing, radii, typography } from '../../design-system/tokens';
 import { BadgeIcon } from '../../design-system/BadgeIcon';
 import { getAllBadges, getUserBadges, checkAndUnlockBadges } from '../../db/repositories/badgeRepository';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../app/providers/AuthProvider';
 import { Ionicons } from '@expo/vector-icons';
 
 const BADGE_CRITERIA: Record<string, string> = {
@@ -19,6 +20,8 @@ export default function Badges() {
   const [badges, setBadges] = useState<{ id: string; name: string; description: string | null; icon: string | null; criteria: string | null }[]>([]);
   const [userBadgeIds, setUserBadgeIds] = useState<Set<string>>(new Set());
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const userId = user?.id ?? 'local_user';
 
   useEffect(() => {
     loadBadges();
@@ -26,14 +29,14 @@ export default function Badges() {
 
   async function loadBadges() {
     const all = await getAllBadges();
-    const userBadges = await getUserBadges('local_user');
-    const unlocked = new Set(userBadges.map((b) => b.badgeId).filter((id): id is string => id !== null));
+    const userBadges = await getUserBadges(userId);
+    const unlocked = new Set<string>(userBadges.map((b: any) => b.badgeId).filter((id: any): id is string => id !== null));
     setUserBadgeIds(unlocked);
     setBadges(all);
   }
 
   async function handleCheckUnlocks() {
-    const newUnlocks = await checkAndUnlockBadges('local_user');
+    const newUnlocks = await checkAndUnlockBadges(userId);
     if (newUnlocks.length > 0) {
       Alert.alert(t('badges.newBadges'), t('badges.youUnlocked', { count: newUnlocks.length }));
     }

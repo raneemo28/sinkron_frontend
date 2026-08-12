@@ -1,6 +1,6 @@
 import { db } from '../client';
 import { localCompletionLog, localHabit, localStreak, syncQueue } from '../schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { createId } from '../utils/id';
 import { computeStreak } from '../../utils/streakCalculator';
 import { cancelDaily6PmReminder } from '../../notifications';
@@ -38,8 +38,27 @@ export async function getCompletionLogs(habitId: string) {
   return db.query.localCompletionLog.findMany({ where: eq(localCompletionLog.habitId, habitId) });
 }
 
+export async function getCompletionLogsForHabits(habitIds: string[]) {
+  if (!habitIds.length) return {};
+  const logs = await db.query.localCompletionLog.findMany({ where: (t: any) => sql`${t.habitId} IN ${habitIds}` });
+  return logs.reduce((acc: Record<string, typeof logs>, log: any) => {
+    if (!acc[log.habitId]) acc[log.habitId] = [];
+    acc[log.habitId].push(log);
+    return acc;
+  }, {} as Record<string, any[]>);
+}
+
 export async function getStreak(habitId: string) {
   return db.query.localStreak.findFirst({ where: eq(localStreak.habitId, habitId) });
+}
+
+export async function getStreaksForHabits(habitIds: string[]) {
+  if (!habitIds.length) return {};
+  const streaks = await db.query.localStreak.findMany({ where: (t: any) => sql`${t.habitId} IN ${habitIds}` });
+  return streaks.reduce((acc: Record<string, any>, streak: any) => {
+    acc[streak.habitId] = streak;
+    return acc;
+  }, {} as Record<string, any>);
 }
 
 export async function getHabits() {
@@ -72,11 +91,11 @@ export async function updateHabit(id: string, data: Record<string, any>) {
 
 async function recalcLocalStreak(habitId: string) {
   const logs = await getCompletionLogs(habitId);
-  const sorted = logs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const sorted = logs.sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const computation = computeStreak(sorted.map(l => new Date(l.date)), today);
+  const computation = computeStreak(sorted.map((l: any) => new Date(l.date)), today);
   const existing = await db.query.localStreak.findFirst({ where: eq(localStreak.habitId, habitId) });
   const previousBest = existing?.bestStreak ?? 0;
   const bestStreak = computation ? Math.max(previousBest, computation.streakLength) : previousBest;

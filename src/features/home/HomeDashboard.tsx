@@ -6,7 +6,7 @@ import { colors, spacing, typography, getHabitColor, radii } from '../../design-
 import { useHabits, completeHabitAction } from '../habits/hooks/useHabits';
 import { FlameStreak } from '../../design-system/FlameStreak';
 import { RingProgress } from '../../design-system/RingProgress';
-import { getCompletionLogs, getStreak } from '../../db/repositories/habitRepository';
+import { getCompletionLogs, getStreak, getCompletionLogsForHabits, getStreaksForHabits } from '../../db/repositories/habitRepository';
 import { getExpectedOccurrences, isInRange } from '../../features/insights/DashboardRings.utils';
 import { useTranslation } from 'react-i18next';
 import type { Habit } from '../habits/hooks/useHabits';
@@ -30,16 +30,14 @@ export default function HomeDashboard({ navigation }: { navigation: HomeDashboar
   }, [habits]);
 
   async function loadLogs() {
-    const map: Record<string, { date: string; completedAt?: Date }[]> = {};
-    for (const h of habits) {
-      map[h.id] = await getCompletionLogs(h.id);
-    }
-    setLogsMap(map);
+    const habitIds = habits.map((h) => h.id);
+    const logsMap = await getCompletionLogsForHabits(habitIds);
+    setLogsMap(logsMap);
     const today = new Date().toISOString().split('T')[0];
     const completedToday = new Set<string>();
     for (const h of habits) {
-      const logs = map[h.id] ?? [];
-      if (logs.some((l) => l.date === today || l.completedAt?.toISOString().startsWith(today))) {
+      const logs = logsMap[h.id] ?? [];
+      if (logs.some((l: any) => l.date === today || l.completedAt?.toISOString().startsWith(today))) {
         completedToday.add(h.id);
       }
     }
@@ -47,12 +45,9 @@ export default function HomeDashboard({ navigation }: { navigation: HomeDashboar
   }
 
   async function loadStreaks() {
-    const streakMap: Record<string, { currentStreak: number; bestStreak: number }> = {};
-    for (const h of habits) {
-      const streak = await getStreak(h.id);
-      streakMap[h.id] = { currentStreak: streak?.currentStreak ?? 0, bestStreak: streak?.bestStreak ?? 0 };
-    }
-    setStreaksMap(streakMap);
+    const habitIds = habits.map((h) => h.id);
+    const streaksMap = await getStreaksForHabits(habitIds);
+    setStreaksMap(streaksMap);
   }
 
   const handleComplete = async (habitId: string) => {

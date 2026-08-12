@@ -16,7 +16,7 @@ export function useHabits() {
     try {
       const data = await getHabits();
       const habitsWithStreaks = await Promise.all(
-        data.map(async (h) => {
+        data.map(async (h: any) => {
           const streak = await getStreakForHabit(h.id);
           return { ...h, currentStreak: streak?.currentStreak ?? 0 };
         })

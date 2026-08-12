@@ -29,15 +29,15 @@ export default function EmotionalTrend({ range = 'weekly' }: EmotionalTrendProps
 
   async function loadData(r: Range) {
     const data = await db.query.localEntryAnalysis.findMany({
-      orderBy: (t) => t.createdAt,
+      orderBy: (t: any) => t.createdAt,
     });
-    const filtered = data.filter((e) => isInRange(e.createdAt, r));
+    const filtered = data.filter((e: any) => isInRange(e.createdAt, r));
     if (!filtered.length) {
       setPoints([]);
       return;
     }
     const max = filtered.length;
-    const mapped = filtered.map((entry, idx) => ({
+    const mapped = filtered.map((entry: any, idx: number) => ({
       x: (idx / (max - 1)) * CHART_WIDTH,
       y: CHART_HEIGHT - ((entry.moodRating ?? 0) + 1) / 2 * CHART_HEIGHT,
       date: new Date(entry.createdAt).toLocaleDateString(),

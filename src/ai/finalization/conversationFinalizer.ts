@@ -74,7 +74,7 @@ export class ConversationFinalizer implements IConversationFinalizer {
     });
     await conversationsApi.finalizeSession(
       conversationId,
-      entries.map((e) => ({ moodRating: e.moodRating, toneTag: e.emotionDetected, cbtTechnique: e.cbtTechniqueSuggested }))
+      entries.map((e: any) => ({ moodRating: e.moodRating, toneTag: e.emotionDetected, cbtTechnique: e.cbtTechniqueSuggested }))
     );
   }
 }

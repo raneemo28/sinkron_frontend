@@ -25,7 +25,7 @@ export async function syncBadgesFromBackend() {
   const remoteBadges: BadgeDefinition[] = data;
 
   const localBadges = await getAllBadges();
-  const localIds = new Set(localBadges.map((b) => b.id));
+  const localIds = new Set(localBadges.map((b: any) => b.id));
 
   for (const badge of remoteBadges) {
     if (!localIds.has(badge.id)) {
@@ -43,7 +43,7 @@ export async function syncBadgesFromBackend() {
 export async function checkAndUnlockBadges(userId: string) {
   const allBadges = await getAllBadges();
   const userBadges = await getUserBadges(userId);
-  const unlockedIds = new Set(userBadges.map((b) => b.badgeId));
+  const unlockedIds = new Set(userBadges.map((b: any) => b.badgeId));
 
   const completionCount = await db.query.localCompletionLog.findMany();
   const conversationCount = await db.query.localConversation.findMany();
@@ -61,10 +61,10 @@ export async function checkAndUnlockBadges(userId: string) {
         criteriaMet = completionCount.length >= 1;
         break;
       case 'streak_7':
-        criteriaMet = streaks.some((s) => s.currentStreak >= 7);
+        criteriaMet = streaks.some((s: any) => s.currentStreak >= 7);
         break;
       case 'streak_30':
-        criteriaMet = streaks.some((s) => s.bestStreak >= 30);
+        criteriaMet = streaks.some((s: any) => s.bestStreak >= 30);
         break;
       case 'conversations_10':
         criteriaMet = conversationCount.length >= 10;

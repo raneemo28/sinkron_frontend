@@ -10,7 +10,7 @@ const HabitsStack = () => {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <StackScreen name="HabitList" component={HabitList} />
-      <StackScreen name="HabitDetail" component={HabitDetail} />
+      <StackScreen name="HabitDetail" component={HabitDetail as any} />
       <StackScreen name="EditHabit" component={EditHabit as React.FC} />
       <StackScreen name="ArchivedHabits" component={ArchivedHabits} />
       <StackScreen name="CategoryManager" component={CategoryManager} />

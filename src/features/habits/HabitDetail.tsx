@@ -4,10 +4,18 @@ import { colors, spacing, radii, typography, getHabitColor } from '../../design-
 import { getHabit, archiveHabit, deleteHabit } from '../../db/repositories/habitRepository';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { RootStackParamList } from '../../navigation/RootStackParamList';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-export default function HabitDetail({ route, navigation }: any) {
+type HabitDetailNavigation = NativeStackNavigationProp<RootStackParamList, 'HabitDetail'>;
+
+interface HabitDetailRoute {
+  params: { habitId: string };
+}
+
+export default function HabitDetail({ route, navigation }: { route: HabitDetailRoute; navigation: HabitDetailNavigation }) {
   const { habitId } = route.params;
-  const [habit, setHabit] = useState<any>(null);
+  const [habit, setHabit] = useState<{ id: string; title: string; frequency: string; planType: string; coreValue?: string } | null>(null);
   const { t } = useTranslation();
 
   useEffect(() => {

@@ -166,7 +166,7 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         where: eq(localEntryAnalysis.conversationId, conversationId),
       });
       const allMessages = await getMessages(conversationId);
-      const assistantMessages = allMessages.filter((m) => m.role === 'assistant').map((m) => m.content);
+      const assistantMessages = allMessages.filter((m: any) => m.role === 'assistant').map((m: any) => m.content);
       const summaryText = assistantMessages.length > 0 ? assistantMessages[assistantMessages.length - 1] : 'Conversation saved.';
       setSummary({
         mood: lastAnalysis?.moodRating ?? 0,

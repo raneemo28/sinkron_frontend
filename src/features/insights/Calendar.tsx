@@ -57,7 +57,7 @@ export default function Calendar() {
   }
 
   async function handleUpdate(id: string, title: string, startTime: string, endTime: string, daysOfWeek: string, intensity: number) {
-    if (hasTimeConflict(commitments, startTime, endTime, id)) {
+    if (hasTimeConflict(commitments, daysOfWeek, startTime, endTime, id)) {
       Alert.alert(t('calendar.conflict'), t('calendar.conflictMessage'));
       return;
     }

@@ -5,15 +5,20 @@ import { getHabit, updateHabit } from '../../db/repositories/habitRepository';
 import { getCategories } from '../../db/repositories/categoryRepository';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { RootStackParamList } from '../../navigation/RootStackParamList';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-type EditHabitRoute = { params: { habitId: string } };
-type EditHabitNavigation = { goBack: () => void; navigate: (screen: string, params?: object) => void };
+type EditHabitNavigation = NativeStackNavigationProp<RootStackParamList, 'EditHabit'>;
 
-export default function EditHabit({ route, navigation }: { route: { params?: { habitId: string } }; navigation: { goBack: () => void; navigate: (screen: string, params?: object) => void } }) {
+interface EditHabitRoute {
+  params?: { habitId: string };
+}
+
+export default function EditHabit({ route, navigation }: { route: EditHabitRoute; navigation: EditHabitNavigation }) {
   const habitId = route.params?.habitId;
   if (!habitId) return null;
-  const [habit, setHabit] = useState<any>(null);
-  const [categories, setCategories] = useState<any[]>([]);
+  const [habit, setHabit] = useState<{ id: string; title: string; categoryId?: string; frequency: string; planType: string } | null>(null);
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [frequency, setFrequency] = useState('daily');

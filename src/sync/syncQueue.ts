@@ -6,7 +6,7 @@ import { SYNC } from '../constants';
 import { handlers, serverIdMap, checkDuplicate, handleSlotConflict, handleVersionConflict, parsePayload } from './syncQueueHandlers';
 
 export async function getPendingSyncItems() {
-  return db.query.syncQueue.findMany({ orderBy: (t) => t.createdAt });
+  return db.query.syncQueue.findMany({ orderBy: (t: any) => t.createdAt });
 }
 
 export async function getFailedSyncItems() {
@@ -26,10 +26,10 @@ export async function drainSyncQueue() {
   const batchSize = SYNC.BATCH_SIZE;
 
   for (let i = 0; i < items.length; i += batchSize) {
-    const batch = items.slice(i, i + batchSize).filter((item) => item.retryCount < SYNC.MAX_RETRIES);
+    const batch = items.slice(i, i + batchSize).filter((item: any) => item.retryCount < SYNC.MAX_RETRIES);
 
     const results = await Promise.allSettled(
-      batch.map((item) => processSyncItem(item))
+      batch.map((item: any) => processSyncItem(item))
     );
 
     for (let j = 0; j < results.length; j++) {

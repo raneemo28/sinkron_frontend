@@ -8,14 +8,14 @@ import { id as intensityId, sql as intensitySql } from './migrations/003_add_int
 
 let initializedDb: ReturnType<typeof drizzle> | null = null;
 
-export const db = new Proxy({} as ReturnType<typeof drizzle>, {
+export const db = new Proxy({} as any, {
   get(target, prop: string) {
     if (!initializedDb) {
       throw new Error('Database not initialized. Call initializeDatabase() first.');
     }
     return (initializedDb as any)[prop];
   },
-});
+}) as any;
 
 export async function initializeDatabase() {
   if (initializedDb) return;

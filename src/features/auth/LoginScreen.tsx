@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, Alert, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { View, Text, StyleSheet, Alert, TouchableOpacity, ScrollView } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, typography, radii } from '../../design-system/tokens';
 import { useTranslation } from 'react-i18next';
 import { extractErrorMessage, translateNetworkError } from '../../utils/errorMessages';
+import { Screen, AppNavbar, AppField } from '../../design-system/components';
+import { RootStackParamList } from '../../navigation/RootStackParamList';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-type LoginScreenNavigation = { navigate: (screen: string, params?: object) => void; goBack: () => void };
+type LoginScreenNavigation = NativeStackNavigationProp<RootStackParamList, 'Login'>;
 
 export default function LoginScreen({ navigation }: { navigation: LoginScreenNavigation }) {
   const [email, setEmail] = useState('');
@@ -15,7 +17,6 @@ export default function LoginScreen({ navigation }: { navigation: LoginScreenNav
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const { login } = useAuth();
   const { t, i18n } = useTranslation();
-  const insets = useSafeAreaInsets();
 
   const handleLogin = async () => {
     const schema = z.object({
@@ -42,117 +43,75 @@ export default function LoginScreen({ navigation }: { navigation: LoginScreenNav
     }
   };
 
-  const backArrow = i18n.language === 'ar' ? '→' : '←';
-
   return (
-    <View style={[styles.outerContainer, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.navbar}>
-        <View style={styles.navBack} />
-        <View style={styles.navbarTitleRow}>
-          <Image source={require('../../../assets/icon.png')} style={styles.navIcon} />
-          <Text style={styles.navbarTitle}>{t('app.name', 'Sinkron')}</Text>
-        </View>
-        <View style={styles.navMenu} />
+    <Screen scroll>
+      <AppNavbar
+        title={t('app.name', 'Sinkron')}
+        showBack={false}
+      />
+      <View style={styles.brandTitleContainer}>
+        <Text style={styles.mainTitle}>{t('auth.welcomeBack')}</Text>
+        <Text style={styles.subtitle}>{t('auth.welcomeBackSubtitle')}</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.brandTitleContainer}>
-          <Text style={styles.mainTitle}>{t('auth.welcomeBack')}</Text>
-          <Text style={styles.subtitle}>
-            {t('auth.welcomeBackSubtitle')}
-          </Text>
+      <View style={styles.form}>
+        <AppField
+          label={t('auth.email')}
+          placeholder={t('auth.emailPlaceholder')}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          value={email}
+          onChangeText={setEmail}
+          error={errors.email}
+        />
+        <View style={styles.passwordHeader}>
+          <Text style={styles.label}>{t('auth.password')}</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
+            <Text style={styles.forgotLink}>{t('auth.forgotPassword')}</Text>
+          </TouchableOpacity>
+        </View>
+        <AppField
+          placeholder={t('auth.passwordPlaceholder')}
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+          error={errors.password}
+        />
+
+        <TouchableOpacity style={styles.submitBtn} onPress={handleLogin}>
+          <Text style={styles.submitBtnText}>{t('auth.signIn')}</Text>
+        </TouchableOpacity>
+
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>{t('auth.orSignInWith')}</Text>
+          <View style={styles.dividerLine} />
         </View>
 
-        <View style={styles.form}>
-          <Text style={styles.label}>{t('auth.email')}</Text>
-          <TextInput
-            style={[styles.input, errors.email && styles.inputError]}
-            placeholder={t('auth.emailPlaceholder')}
-            placeholderTextColor={colors.textSecondary}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-          />
-          {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
+        <TouchableOpacity style={styles.googleBtn} onPress={() => {}}>
+          <Text style={styles.googleIcon}>G</Text>
+          <Text style={styles.googleText}>{t('auth.continueWithGoogle')}</Text>
+        </TouchableOpacity>
 
-          <View style={styles.passwordHeader}>
-            <Text style={styles.label}>{t('auth.password')}</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
-              <Text style={styles.forgotLink}>{t('auth.forgotPassword')}</Text>
-            </TouchableOpacity>
-          </View>
-          <TextInput
-            style={[styles.input, errors.password && styles.inputError]}
-            placeholder={t('auth.passwordPlaceholder')}
-            placeholderTextColor={colors.textSecondary}
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-          />
-          {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
-
-          <TouchableOpacity style={styles.submitBtn} onPress={handleLogin}>
-            <Text style={styles.submitBtnText}>{t('auth.signIn')}  {backArrow}</Text>
+        <View style={styles.footerRow}>
+          <Text style={styles.footerLabel}>{t('auth.dontHaveAccount')} </Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+            <Text style={styles.footerLink}>{t('auth.createAccount')}</Text>
           </TouchableOpacity>
-
-          <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>{t('auth.orSignInWith')}</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          <TouchableOpacity style={styles.googleBtn} onPress={() => {}}>
-            <Text style={styles.googleIcon}>G</Text>
-            <Text style={styles.googleText}>{t('auth.continueWithGoogle')}</Text>
-          </TouchableOpacity>
-
-          <View style={styles.footerRow}>
-            <Text style={styles.footerLabel}>{t('auth.dontHaveAccount')} </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-              <Text style={styles.footerLink}>{t('auth.createAccount')}</Text>
-            </TouchableOpacity>
-          </View>
         </View>
-      </ScrollView>
-    </View>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  outerContainer: { flex: 1, backgroundColor: colors.surface },
-  navbar: {
-    height: 56,
-    backgroundColor: colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-  },
-  navBack: { width: 32 },
-  navIcon: { width: 24, height: 24, resizeMode: 'contain' },
-  navbarTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  navbarTitle: { color: colors.textInverse, fontSize: 18, fontWeight: 'bold' },
-  navMenu: { width: 32, alignItems: 'flex-end' },
-  scrollContent: { padding: spacing.lg },
   brandTitleContainer: { alignItems: 'center', marginTop: spacing.md, marginBottom: spacing.lg },
   mainTitle: { fontSize: 24, fontWeight: 'bold', color: colors.textPrimary, textAlign: 'center' },
   subtitle: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.xs, lineHeight: 18 },
-  form: { gap: spacing.sm },
+  form: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   label: { fontSize: 12, fontWeight: 'bold', color: colors.textPrimary, marginTop: spacing.xs },
   passwordHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   forgotLink: { fontSize: 11, fontWeight: 'bold', color: colors.accentBlue },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    fontSize: 14,
-    color: colors.textPrimary,
-    backgroundColor: colors.borderLight,
-  },
-  inputError: { borderColor: colors.accentRed },
-  errorText: { color: colors.accentRed, fontSize: 12, marginTop: -2 },
   submitBtn: {
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
@@ -182,4 +141,3 @@ const styles = StyleSheet.create({
   footerLabel: { fontSize: 13, color: colors.textSecondary },
   footerLink: { fontSize: 13, fontWeight: 'bold', color: colors.accentBlue },
 });
-
