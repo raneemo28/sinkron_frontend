@@ -61,7 +61,7 @@ export default function RootNavigator() {
     return (
       <Stack screenOptions={{ headerShown: false }} initialRouteName="Consent">
         <StackScreen name="Consent" component={ConsentScreen} />
-        <StackScreen name="VerifyEmail" component={VerifyEmailScreen} />
+        <StackScreen name="VerifyEmailConsent" component={VerifyEmailScreen} />
       </Stack>
     );
   }
@@ -69,7 +69,7 @@ export default function RootNavigator() {
   return (
     <Stack screenOptions={{ headerShown: false }} initialRouteName="Main">
       <StackScreen name="Main" component={MainScreen} />
-      <StackScreen name="VerifyEmail" component={VerifyEmailScreen} />
+      <StackScreen name="VerifyEmailMain" component={VerifyEmailScreen} />
     </Stack>
   );
 }

@@ -55,56 +55,49 @@ interface LlmCompletionResult {
   tokensGenerated?: number;
 }
 
-export class Orchestrator {
-  private lifecycle: ModelLifecycleManager;
-  private categoriesCache: { categories: Category[]; timestamp: number } | null = null;
-  private readonly CATEGORIES_CACHE_TTL = 5 * 60 * 1000;
-  private finalizer: IConversationFinalizer;
+interface PromptStrategy {
+  type: string;
+  buildPrompt(conversationId: string): Promise<string>;
+}
 
-  constructor(finalizer?: IConversationFinalizer) {
-    this.lifecycle = ModelLifecycleManager.getInstance();
-    this.finalizer = finalizer ?? new ConversationFinalizer();
+class SocraticPromptStrategy implements PromptStrategy {
+  type = 'socratic_questioning';
+
+  async buildPrompt(conversationId: string): Promise<string> {
+    const commitments = await getCommitments();
+    const existingContext = commitments.length > 0
+      ? commitments.map((c: Commitment) => `- ${c.title}: ${c.daysOfWeek} ${c.startTime}-${c.endTime}`).join('\n')
+      : 'None';
+
+    const categories = await this.getUserCategories();
+    const categoriesContext = categories.length > 0
+      ? categories.map((c: Category) => `- ${c.name} (id: ${c.id})`).join('\n')
+      : 'None';
+
+    return buildSocraticPrompt({
+      existingCommitments: existingContext,
+      userCategories: categoriesContext,
+    });
   }
 
   private async getUserCategories(): Promise<Category[]> {
-    if (this.categoriesCache && Date.now() - this.categoriesCache.timestamp < this.CATEGORIES_CACHE_TTL) {
-      return this.categoriesCache.categories;
-    }
-
     try {
       const response = await categoriesApi.list();
-      const cats: Category[] = response.data || [];
-      this.categoriesCache = { categories: cats, timestamp: Date.now() };
-      return cats;
+      return response.data || [];
     } catch {
       try {
-        const cats = await getCategories();
-        this.categoriesCache = { categories: cats, timestamp: Date.now() };
-        return cats;
+        return await getCategories();
       } catch {
         return [];
       }
     }
   }
+}
 
-  private async buildSystemPrompt(conversationId: string, type: string): Promise<string> {
-    if (type === 'socratic_questioning') {
-      const commitments = await getCommitments();
-      const existingContext = commitments.length > 0
-        ? commitments.map((c: Commitment) => `- ${c.title}: ${c.daysOfWeek} ${c.startTime}-${c.endTime}`).join('\n')
-        : 'None';
+class ReflectivePromptStrategy implements PromptStrategy {
+  type = 'reflective';
 
-      const categories = await this.getUserCategories();
-      const categoriesContext = categories.length > 0
-        ? categories.map((c: Category) => `- ${c.name} (id: ${c.id})`).join('\n')
-        : 'None';
-
-      return buildSocraticPrompt({
-        existingCommitments: existingContext,
-        userCategories: categoriesContext,
-      });
-    }
-
+  async buildPrompt(conversationId: string): Promise<string> {
     const conversation = await db.query.localConversation.findFirst({
       where: eq(localConversation.id, conversationId),
     });
@@ -118,6 +111,32 @@ export class Orchestrator {
         (c: Commitment) => `${c.title} on ${c.daysOfWeek} at ${c.startTime}-${c.endTime}`
       ),
     });
+  }
+}
+
+export class Orchestrator {
+  private lifecycle: ModelLifecycleManager;
+  private categoriesCache: { categories: Category[]; timestamp: number } | null = null;
+  private readonly CATEGORIES_CACHE_TTL = 5 * 60 * 1000;
+  private finalizer: IConversationFinalizer;
+  private promptStrategies: Map<string, PromptStrategy>;
+
+  constructor(finalizer?: IConversationFinalizer) {
+    this.lifecycle = ModelLifecycleManager.getInstance();
+    this.finalizer = finalizer ?? new ConversationFinalizer();
+    this.promptStrategies = new Map<string, PromptStrategy>([
+      ['socratic_questioning', new SocraticPromptStrategy()],
+      ['reflective', new ReflectivePromptStrategy()],
+    ]);
+  }
+
+  registerPromptStrategy(strategy: PromptStrategy) {
+    this.promptStrategies.set(strategy.type, strategy);
+  }
+
+  private async buildSystemPrompt(conversationId: string, type: string): Promise<string> {
+    const strategy = this.promptStrategies.get(type) || this.promptStrategies.get('reflective')!;
+    return strategy.buildPrompt(conversationId);
   }
 
   async processUserTurn(text: string, conversationId: string, type: string): Promise<OrchestratorResult> {

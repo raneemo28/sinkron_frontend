@@ -127,3 +127,8 @@ export const localSession = sqliteTable('local_session', {
   refreshToken: text('refresh_token'),
   expiresAt: integer('expires_at', { mode: 'timestamp' }),
 });
+
+export const localMigration = sqliteTable('_migrations', {
+  id: text('id').primaryKey(),
+  appliedAt: integer('applied_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+});

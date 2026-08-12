@@ -8,6 +8,7 @@ jest.mock('../../constants', () => ({
     BASE_DELAY_MS: 1000,
     MAX_BACKOFF_MS: 30000,
     DEBOUNCE_MS: 1500,
+    BATCH_SIZE: 5,
   },
 }));
 
@@ -36,9 +37,17 @@ jest.mock('../../api/client', () => ({
   },
 }));
 
-jest.mock('drizzle-orm', () => ({
-  eq: jest.fn((a, b) => ({ a, b })),
-  sql: jest.fn((strings) => strings.join('')),
+jest.mock('../../sync/syncQueueHandlers', () => ({
+  handlers: {
+    local_habit: (item: any) => { throw new Error(`Unsupported action for local_habit: ${item.action}`); },
+    local_category: (item: any) => { throw new Error(`Unsupported action for local_category: ${item.action}`); },
+    local_commitment: (item: any) => { throw new Error(`Unsupported action for local_commitment: ${item.action}`); },
+  },
+  serverIdMap: {},
+  checkDuplicate: jest.fn().mockResolvedValue(false),
+  handleSlotConflict: jest.fn(),
+  handleVersionConflict: jest.fn(),
+  parsePayload: jest.fn(),
 }));
 
 jest.mock('../../db/utils/id', () => ({
