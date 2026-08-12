@@ -119,7 +119,7 @@
         "run": "تشغيل",
         "testInput": "إدخال تجريبي...",
         "keepUpMomentum": "استمر في الزخم!",
-        "ofDays": "{{completed}} من {{total}} يوم",
+        "ofDays": "{{completed}} من {{total}} عادة مكتملة",
         "insightsSubtitle": "تتبع تقدمك وحافظ على الاستمرارية",
         "moodLow": "منخفض",
         "moodHigh": "مرتفع"
@@ -181,7 +181,9 @@
         "alreadyBookedBy": "هذا الوقت محجوز مسبقاً بواسطة:",
         "conflict": "تعارض في الوقت",
         "conflictMessage": "لا يمكنك إنشاء هذا الالتزام لأنه يتعارض مع التزام موجود.",
-        "intensity": "الشدة (1-10)"
+        "intensity": "الشدة (1-10)",
+        "deleteCommitment": "حذف الالتزام",
+        "deleteCommitmentConfirm": "هل أنت متأكد أنك تريد حذف هذا الالتزام؟"
     },
     "auth": {
         "signIn": "تسجيل الدخول",

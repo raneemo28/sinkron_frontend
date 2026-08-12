@@ -49,8 +49,8 @@ export function CommitmentModal({ title, commitment, onCreate, onUpdate, onDelet
   async function handleDelete() {
     if (onDelete && commitment) {
       Alert.alert(
-        t('calendar.deleteCategory'),
-        t('calendar.deleteCategoryConfirm'),
+        t('calendar.deleteCommitment'),
+        t('calendar.deleteCommitmentConfirm'),
         [
           { text: t('calendar.cancel'), style: 'cancel' },
           { text: t('calendar.delete'), style: 'destructive', onPress: () => onDelete(commitment.id) },

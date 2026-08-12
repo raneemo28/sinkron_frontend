@@ -118,7 +118,7 @@
         "run": "Run",
         "testInput": "Test input...",
         "keepUpMomentum": "Keep up the momentum!",
-        "ofDays": "{{completed}} of {{total}} days",
+        "ofDays": "{{completed}} of {{total}} habits completed",
         "insightsSubtitle": "Track your progress and stay consistent",
         "moodLow": "Low",
         "moodHigh": "High"
@@ -180,7 +180,9 @@
         "alreadyBookedBy": "This time is already booked by:",
         "conflict": "Time Conflict",
         "conflictMessage": "You cannot create this commitment because it conflicts with an existing one.",
-        "intensity": "Intensity (1-10)"
+        "intensity": "Intensity (1-10)",
+        "deleteCommitment": "Delete Commitment",
+        "deleteCommitmentConfirm": "Are you sure you want to delete this commitment?"
     },
     "auth": {
         "signIn": "Sign In",

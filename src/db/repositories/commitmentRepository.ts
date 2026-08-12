@@ -23,10 +23,9 @@ export async function createCommitment(commitment: { habitId?: string; title: st
     daysOfWeek: commitment.daysOfWeek,
     intensity: commitment.intensity ?? 1,
   };
-  const { intensity: _intensity, ...dbCommitment } = commitment as any;
-  await db.insert(localCommitment).values({ id, ...dbCommitment, isSynced: false });
+  await db.insert(localCommitment).values({ id, ...commitment, isSynced: false });
   await db.insert(syncQueue).values({ id: createId(), entityType: 'local_commitment', entityId: id, action: 'create', payload: JSON.stringify(payload) });
-  return { id, ...dbCommitment };
+  return { id, ...commitment };
 }
 
 export async function deleteCommitment(id: string) {
