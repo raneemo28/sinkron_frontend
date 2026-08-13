@@ -29,12 +29,10 @@ export function AppNavbar({
 
   return (
     <View style={[styles.navbar, { paddingTop: insets.top, paddingBottom: spacing.md, backgroundColor }]}>
-      {showBack ? (
+      {showBack && (
         <TouchableOpacity style={styles.navBack} onPress={onBack}>
           <Text style={[styles.navBackText, { color: titleColor }]}>{backArrow}</Text>
         </TouchableOpacity>
-      ) : (
-        <View style={styles.navBack} />
       )}
       <View style={styles.navbarTitleRow}>
         <Image source={iconSource} style={styles.navIcon} />

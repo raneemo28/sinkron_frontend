@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { getLocales } from 'expo-localization';
 import { db } from '../../db/client';
-import { localSession } from '../../db/schema';
+import { localSession, localUser, localCategory, localHabit, localCommitment, localCompletionLog, localStreak, localBadge, localUserBadge, localConversation, localMessage, localEntryAnalysis, syncQueue } from '../../db/schema';
 import { eq } from 'drizzle-orm';
 import { devicesApi } from '../../api/devices.api';
 import { usersApi } from '../../api/users.api';
@@ -109,6 +109,22 @@ export async function logout(): Promise<void> {
   } catch (e) {
     console.error('Failed to delete session:', e);
   }
+}
+
+export async function clearAllLocalData(): Promise<void> {
+  await db.delete(localSession);
+  await db.delete(localUser);
+  await db.delete(localCategory);
+  await db.delete(localHabit);
+  await db.delete(localCommitment);
+  await db.delete(localCompletionLog);
+  await db.delete(localStreak);
+  await db.delete(localBadge);
+  await db.delete(localUserBadge);
+  await db.delete(localConversation);
+  await db.delete(localMessage);
+  await db.delete(localEntryAnalysis);
+  await db.delete(syncQueue);
 }
 
 export async function giveConsent(): Promise<void> {

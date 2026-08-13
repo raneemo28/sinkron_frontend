@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography, radii, getHabitColor } from '../../design-system/tokens';
@@ -6,6 +6,7 @@ import { useHabits, completeHabitAction } from './hooks/useHabits';
 import { useNetListener } from '../../sync/netListener';
 import { FlameStreak } from '../../design-system/FlameStreak';
 import { getCategories } from '../../db/repositories/categoryRepository';
+import { archiveHabit, getCompletionLogsForHabits } from '../../db/repositories/habitRepository';
 import { useTranslation } from 'react-i18next';
 import type { Habit } from './hooks/useHabits';
 
@@ -14,6 +15,7 @@ export default function HabitList({ navigation }: { navigation: { navigate: (scr
   const [categories, setCategories] = useState<{ id: string; name: string; hasHabits?: boolean }[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [showArchived, setShowArchived] = useState(false);
+  const [todayLogs, setTodayLogs] = useState<Record<string, boolean>>({});
   const { t, i18n } = useTranslation();
 
   useNetListener();
@@ -21,6 +23,21 @@ export default function HabitList({ navigation }: { navigation: { navigate: (scr
   React.useEffect(() => {
     loadCategories();
   }, []);
+
+  React.useEffect(() => {
+    async function loadTodayLogs() {
+      if (!habits.length) return;
+      const habitIds = habits.map((h) => h.id);
+      const logs = await getCompletionLogsForHabits(habitIds);
+      const today = new Date().toISOString().split('T')[0];
+      const map: Record<string, boolean> = {};
+      for (const habitId of habitIds) {
+        map[habitId] = (logs[habitId] ?? []).some((l: any) => l.date === today || l.completedAt?.toISOString().startsWith(today));
+      }
+      setTodayLogs(map);
+    }
+    loadTodayLogs();
+  }, [habits]);
 
   async function loadCategories() {
     const cats = await getCategories();
@@ -54,7 +71,7 @@ export default function HabitList({ navigation }: { navigation: { navigate: (scr
 
   const renderHabitItem = ({ item }: { item: Habit }) => {
     const color = getHabitColor(item.id);
-    const isCompleted = false;
+    const isCompleted = todayLogs[item.id] || false;
     const streak = item.currentStreak || 0;
     const categoryName = categories.find((c) => c.id === item.categoryId)?.name || (i18n.language === 'ar' ? 'العامة' : 'General');
 
@@ -104,7 +121,7 @@ export default function HabitList({ navigation }: { navigation: { navigate: (scr
                   } else {
                     Alert.alert(t('habits.archiveHabit'), t('habits.archiveConfirm'), [
                       { text: t('common.cancel'), style: 'cancel' },
-                      { text: t('habits.archive'), onPress: () => {} },
+                      { text: t('habits.archive'), onPress: async () => { await archiveHabit(item.id); refetch(); } },
                     ]);
                   }
                 }}

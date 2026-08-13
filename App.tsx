@@ -28,8 +28,8 @@ export default function App() {
           <Providers>
             <AppQueryClientProvider>
               <I18nProvider>
-                <AuthProvider>
-                  <DBProvider>
+                <DBProvider>
+                  <AuthProvider>
                     <NavigationContainer
                       linking={{
                         prefixes: ['sinkron://'],
@@ -43,8 +43,8 @@ export default function App() {
                     >
                       <RootNavigator />
                     </NavigationContainer>
-                  </DBProvider>
-                </AuthProvider>
+                  </AuthProvider>
+                </DBProvider>
               </I18nProvider>
             </AppQueryClientProvider>
           </Providers>
