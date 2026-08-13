@@ -35,6 +35,8 @@ export interface ConversationStore {
   aiEnabled: boolean;
   deviceTier: 'high' | 'medium' | 'low';
   showDeviceWarning: boolean;
+  modelLoadError: 'ram' | 'network' | 'other' | null;
+  modelLoadErrorShown: boolean;
   setText: (text: string) => void;
   setMessages: (messages: ConversationMessage[] | ((prev: ConversationMessage[]) => ConversationMessage[])) => void;
   setRisk: (risk: boolean) => void;
@@ -49,6 +51,7 @@ export interface ConversationStore {
   handleSpeak: (speakText: string) => void;
   handleStopSpeaking: () => void;
   dismissDeviceWarning: () => void;
+  clearModelLoadError: () => void;
   initSession: (userId: string, type: string, triggerReason?: string, onFinalizeSuccess?: () => void) => Promise<void>;
   cleanup: () => void;
 }
@@ -73,16 +76,22 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
   aiEnabled: true,
   deviceTier: 'medium',
   showDeviceWarning: false,
+  modelLoadError: null,
+  modelLoadErrorShown: false,
 
   setText: (text: string) => set({ text }),
-  setMessages: (messages) => set({ messages: typeof messages === 'function' ? messages(get().messages) : messages }),
+  setMessages: (messages) =>
+    set({ messages: typeof messages === 'function' ? messages(get().messages) : messages }),
   setRisk: (risk: boolean) => set({ risk }),
   setLoading: (loading: boolean) => set({ loading }),
   setRecording: (recording: boolean) => set({ recording }),
   setFinalizing: (finalizing: boolean) => set({ finalizing }),
-  setSummary: (summary) => set({ summary: typeof summary === 'function' ? (summary as any)(get().summary) : summary }),
+  setSummary: (summary) =>
+    set({ summary: typeof summary === 'function' ? (summary as any)(get().summary) : summary }),
 
   dismissDeviceWarning: () => set({ showDeviceWarning: false }),
+
+  clearModelLoadError: () => set({ modelLoadError: null }),
 
   send: async (messageText?: string) => {
     const { type, aiEnabled, conversationId, setMessages, setRisk, setText, setLoading, deviceTier } = get();
@@ -94,16 +103,15 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     setLoading(true);
 
     if (type === 'reflective_journal' && !aiEnabled) {
-      Alert.alert(i18n.t('journal.aiDisabledTitle', 'AI Disabled'), i18n.t('journal.aiDisabledBody', 'AI is currently disabled. Please enable it in settings.'));
+      Alert.alert(
+        i18n.t('journal.aiDisabledTitle', 'AI Disabled'),
+        i18n.t('journal.aiDisabledBody', 'AI is currently disabled. Please enable it in settings.')
+      );
       setLoading(false);
       return;
     }
 
-    if (!shouldLoadRealModels(deviceTier)) {
-      Alert.alert(i18n.t('device.warningTitle', 'Device Not Supported'), i18n.t('journal.deviceNotSupported', 'Your device cannot run the real AI models. Using simple replies instead.'));
-      setLoading(false);
-      return;
-    }
+
 
     const ruleHit = scanText(userMsg);
     console.log('[ConversationStore] ruleHit:', ruleHit);
@@ -114,12 +122,15 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     }
 
     const fallbackTimer = setTimeout(() => {
-      setMessages((m) => [...m, { id: String(Date.now() + 1), role: 'assistant', content: i18n.t('journal.processingInput', 'Processing your inputs...') }]);
+      setMessages((m) => [
+        ...m,
+        { id: String(Date.now() + 1), role: 'assistant', content: i18n.t('journal.processingInput', 'Processing your inputs...') },
+      ]);
     }, 5000);
 
     try {
       const lifecycle = ModelLifecycleManager.getInstance();
-      console.log('[ConversationStore] Models loaded - classifier:', lifecycle.isModelLoaded('classifier'), 'llm:', lifecycle.isModelLoaded('llm'));
+      console.log('[ConversationStore] Models loaded — classifier:', lifecycle.isModelLoaded('classifier'), 'llm:', lifecycle.isModelLoaded('llm'));
       if (!lifecycle.isModelLoaded('classifier') || !lifecycle.isModelLoaded('llm')) {
         console.log('[ConversationStore] Loading models in foreground...');
         await Promise.race([
@@ -142,15 +153,28 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       }
 
       if (result?.reply) {
-        setMessages((m) => [...m, { id: String(Date.now() + 2), role: 'assistant', content: result.reply as string }]);
-        if (type === 'socratic_questioning' && result.finalizeData?.habit_title) {
+        setMessages((m) => [
+          ...m,
+          { id: String(Date.now() + 2), role: 'assistant', content: result.reply as string },
+        ]);
+
+        // Auto-finalize when the real LLM produces a habit_title JSON block.
+        // When in fallback mode the mock LLM cannot create habits, so we skip.
+        if (
+          type === 'socratic_questioning' &&
+          result.finalizeData?.habit_title &&
+          !lifecycle.getLlmFallbackUsed()
+        ) {
           setTimeout(() => get().handleFinalize(), 1500);
         }
       }
     } catch (e) {
       clearTimeout(fallbackTimer);
       console.error('[ConversationStore] send failed:', e);
-      Alert.alert(i18n.t('common.error', 'Error'), i18n.t('journal.somethingWentWrong', 'Something went wrong. Please try again.'));
+      Alert.alert(
+        i18n.t('common.error', 'Error'),
+        i18n.t('journal.somethingWentWrong', 'Something went wrong. Please try again.')
+      );
     } finally {
       setLoading(false);
     }
@@ -174,7 +198,10 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         setText(result.text);
       }
     } catch {
-      Alert.alert(i18n.t('journal.voiceError', 'Voice Error'), i18n.t('journal.couldNotTranscribe', 'Could not transcribe audio.'));
+      Alert.alert(
+        i18n.t('journal.voiceError', 'Voice Error'),
+        i18n.t('journal.couldNotTranscribe', 'Could not transcribe audio.')
+      );
     } finally {
       setRecording(false);
     }
@@ -196,19 +223,34 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         where: eq(localEntryAnalysis.conversationId, conversationId),
       });
       const allMessages = await getMessages(conversationId);
-      const assistantMessages = allMessages.filter((m: any) => m.role === 'assistant').map((m: any) => m.content);
-      const summaryText = assistantMessages.length > 0 ? assistantMessages[assistantMessages.length - 1] : 'Conversation saved.';
+      const assistantMessages = allMessages
+        .filter((m: any) => m.role === 'assistant')
+        .map((m: any) => m.content);
+      const summaryText =
+        assistantMessages.length > 0
+          ? assistantMessages[assistantMessages.length - 1]
+          : 'Conversation saved.';
       setSummary({
         mood: lastAnalysis?.moodRating ?? 0,
         tone: lastAnalysis?.emotionDetected ?? 'Neutral',
         text: summaryText,
       });
-      Alert.alert(i18n.t('common.ok', 'OK'), type === 'socratic_questioning' ? i18n.t('journal.habitCreated', 'Habit created!') : i18n.t('journal.journalEntrySaved', 'Journal entry saved.'));
+      Alert.alert(
+        i18n.t('common.ok', 'OK'),
+        type === 'socratic_questioning'
+          ? i18n.t('journal.habitCreated', 'Habit created!')
+          : i18n.t('journal.journalEntrySaved', 'Journal entry saved.')
+      );
       if (onFinalizeSuccess) {
         onFinalizeSuccess();
       }
     } catch {
-      Alert.alert(i18n.t('common.error', 'Error'), type === 'socratic_questioning' ? i18n.t('journal.failedCreateHabit', 'Failed to create habit.') : i18n.t('journal.failedSaveJournal', 'Failed to save journal entry.'));
+      Alert.alert(
+        i18n.t('common.error', 'Error'),
+        type === 'socratic_questioning'
+          ? i18n.t('journal.failedCreateHabit', 'Failed to create habit.')
+          : i18n.t('journal.failedSaveJournal', 'Failed to save journal entry.')
+      );
     } finally {
       setFinalizing(false);
     }
@@ -239,6 +281,8 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       aiEnabled: settings.aiAccessEnabled ?? true,
       deviceTier: tier,
       showDeviceWarning: false,
+      modelLoadError: null,
+      modelLoadErrorShown: false,
       text: '',
       messages: [],
       loading: false,
@@ -259,7 +303,7 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     const session = await startSession(userId, type, triggerReason);
     set({ conversationId: session.id, messages: await getMessages(session.id) });
 
-    const safetyCheck = await loadSafetyTree();
+    await loadSafetyTree();
     const reason = triggerReason ?? '';
     if (scanText(reason).risk) {
       set({ risk: true });
@@ -271,13 +315,28 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       return;
     }
 
-    lifecycle.loadForConversation(i18n.language as 'en' | 'ar').catch((e) => {
-      console.error('Background model loading failed:', e);
-    });
+    // ── Attempt model load (single attempt — no retries inside lifecycle) ──
+    try {
+      await lifecycle.loadForConversation(i18n.language as 'en' | 'ar');
+    } catch (e) {
+      console.error('[ConversationStore] Background model loading failed:', e);
+      // The lifecycle manager already fell back to the mock LLM internally.
+      // We just need to surface the right error message to the user.
+    }
+
+    // Show the appropriate banner based on why the fallback was triggered.
+    if (lifecycle.getLlmFallbackUsed() && !get().modelLoadErrorShown) {
+      const reason = lifecycle.getLlmFallbackReason() || 'other';
+      set({
+        modelLoadError: reason,
+        modelLoadErrorShown: true,
+      });
+    }
   },
 
   cleanup: () => {
     Speech.stop();
+    // Unload both LLM and classifier to fully free device memory.
     lifecycle.unloadForConversation();
     orchestratorInstance = null;
     sttInstance = null;
@@ -294,6 +353,8 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       aiEnabled: true,
       deviceTier: 'medium',
       showDeviceWarning: false,
+      modelLoadError: null,
+      modelLoadErrorShown: false,
     });
   },
 }));

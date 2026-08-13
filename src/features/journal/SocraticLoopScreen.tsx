@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { View, Text, TextInput, FlatList, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, TextInput, FlatList, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../design-system/tokens';
 import { ChatBubble } from '../../design-system/ChatBubble';
@@ -37,6 +37,8 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
     finalizeText,
     showDeviceWarning,
     dismissDeviceWarning,
+    modelLoadError,
+    clearModelLoadError,
   } = useConversation({
     type: 'socratic_questioning',
     triggerReason,
@@ -51,7 +53,10 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
   useNetListener();
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView 
+      style={styles.container} 
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name={isRTL ? 'chevron-forward' : 'chevron-back'} size={24} color={colors.textInverse} />
@@ -62,6 +67,32 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
 
       {showDeviceWarning && (
         <DeviceCapabilityWarning onDismiss={dismissDeviceWarning} />
+      )}
+      {modelLoadError && (
+        <View style={styles.crisisOverlay}>
+          <View style={styles.modelErrorBanner}>
+            <Ionicons name="warning-outline" size={24} color={colors.accentOrange} />
+            <View style={styles.modelErrorTextContainer}>
+              <Text style={styles.modelErrorTitle}>
+                {modelLoadError === 'ram' 
+                  ? t('journal.modelRamInsufficientTitle') 
+                  : modelLoadError === 'network' 
+                    ? t('journal.modelNetworkFailedTitle') 
+                    : t('journal.modelDownloadFailed')}
+              </Text>
+              <Text style={styles.modelErrorBody}>
+                {modelLoadError === 'ram' 
+                  ? t('journal.modelRamInsufficient') 
+                  : modelLoadError === 'network' 
+                    ? t('journal.modelNetworkFailed') 
+                    : t('journal.modelDownloadFailedBody')}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={clearModelLoadError} hitSlop={{ top: 20, bottom: 20, left: 20, right: 20 }} style={{ padding: 4 }}>
+              <Ionicons name="close" size={24} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+        </View>
       )}
       {risk && <CrisisCard onDismiss={() => setRisk(false)} />}
 
@@ -122,11 +153,7 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
           <Ionicons name="send" size={18} color={colors.textInverse} />
         </TouchableOpacity>
       </View>
-
-      <TouchableOpacity style={styles.finalizeBtn} onPress={handleFinalize}>
-        <Text style={styles.finalizeText}>{finalizeText}</Text>
-      </TouchableOpacity>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -136,6 +163,7 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.textInverse, ...typography.h3 },
   headerRight: { width: 40 },
+  crisisOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg, zIndex: 100 },
   list: { padding: spacing.md, gap: spacing.sm },
   typingRow: { padding: spacing.sm, alignItems: 'center' },
   typingBubble: { flexDirection: 'row', backgroundColor: colors.chatAssistant, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: 16, gap: 4 },
@@ -148,11 +176,9 @@ const styles = StyleSheet.create({
   input: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.md, backgroundColor: colors.surface, color: colors.textPrimary, fontSize: 14 },
   sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   sendBtnDisabled: { backgroundColor: colors.border },
-  finalizeBtn: { margin: spacing.md, padding: spacing.md, backgroundColor: colors.accentBlue, borderRadius: radii.lg, alignItems: 'center' },
-  finalizeText: { color: colors.textInverse, fontWeight: '700', fontSize: 16 },
   textRTL: { textAlign: 'right' },
+  modelErrorBanner: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.accentOrange, gap: spacing.md, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5, elevation: 6 },
+  modelErrorTextContainer: { flex: 1 },
+  modelErrorTitle: { ...typography.h3, color: colors.textPrimary, marginBottom: spacing.xs },
+  modelErrorBody: { ...typography.body, color: colors.textSecondary },
 });
-
-
-
-

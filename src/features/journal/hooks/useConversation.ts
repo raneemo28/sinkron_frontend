@@ -21,13 +21,8 @@ export function useConversation({ type, triggerReason, onFinalizeSuccess }: UseC
 
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'background' || state === 'inactive') {
-        const lifecycle = require('../../../ai/lifecycle/modelLifecycle').ModelLifecycleManager.getInstance();
-        lifecycle.unloadForConversation();
         const Speech = require('expo-speech');
         Speech.stop();
-      } else if (state === 'active') {
-        const lifecycle = require('../../../ai/lifecycle/modelLifecycle').ModelLifecycleManager.getInstance();
-        lifecycle.loadForConversation(i18n.language as 'en' | 'ar');
       }
     });
 
@@ -62,6 +57,8 @@ export function useConversation({ type, triggerReason, onFinalizeSuccess }: UseC
     aiEnabled: store.aiEnabled,
     showDeviceWarning: store.showDeviceWarning,
     dismissDeviceWarning: store.dismissDeviceWarning,
+    modelLoadError: store.modelLoadError,
+    clearModelLoadError: store.clearModelLoadError,
   };
 }
 
