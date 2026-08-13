@@ -1,5 +1,6 @@
 import { ClassificationResult } from './mockClassifier';
 import { ensureBertModelOnDisk, ensureArabertModelOnDisk } from './bertModelAssets';
+import { BertTokenizer, TokenizerConfig } from './tokenizer';
 
 let ort: any = null;
 
@@ -40,6 +41,7 @@ export class BertClassifierServiceImpl implements BertClassifierService {
   private loaded = false;
   private modelType: 'bert' | 'arabert' | null = null;
   private loadPromise: Promise<void> | null = null;
+  private tokenizer: BertTokenizer = new BertTokenizer();
 
   async loadModel(language: 'en' | 'ar' = 'en'): Promise<void> {
     if (this.loaded && this.modelType === (language === 'ar' ? 'arabert' : 'bert')) return;
@@ -65,8 +67,37 @@ export class BertClassifierServiceImpl implements BertClassifierService {
         });
 
         this.modelType = language === 'ar' ? 'arabert' : 'bert';
+
+        if (language === 'ar') {
+          await this.tokenizer.load(
+            require('../models/Arabert/vocab.txt'),
+            {
+              doLowerCase: false,
+              modelMaxLength: 512,
+              unkToken: '[UNK]',
+              sepToken: '[SEP]',
+              padToken: '[PAD]',
+              clsToken: '[CLS]',
+              maskToken: '[MASK]',
+            }
+          );
+        } else {
+          await this.tokenizer.load(
+            require('../models/bert/vocab.txt'),
+            {
+              doLowerCase: true,
+              modelMaxLength: 512,
+              unkToken: '[UNK]',
+              sepToken: '[SEP]',
+              padToken: '[PAD]',
+              clsToken: '[CLS]',
+              maskToken: '[MASK]',
+            }
+          );
+        }
+
         this.loaded = true;
-        console.log('[BERT] Model loaded successfully, type:', this.modelType);
+        console.log('[BERT] Model and tokenizer loaded successfully, type:', this.modelType);
       } catch (e) {
         console.error('Failed to load BERT/AraBERT model:', e);
         this.session = null;
@@ -109,9 +140,7 @@ export class BertClassifierServiceImpl implements BertClassifierService {
     const ort = await getOrt();
 
     try {
-      const tokens = this.tokenize(text);
-      const inputIds = tokens.inputIds;
-      const attentionMask = tokens.attentionMask;
+      const { inputIds, attentionMask } = this.tokenizer.tokenize(text);
       const tokenTypeIds = new Array(inputIds.length).fill(0);
 
       const feeds: Record<string, any> = {
@@ -169,92 +198,6 @@ export class BertClassifierServiceImpl implements BertClassifierService {
       case 'suicidal':
         return -0.9;
     }
-  }
-
-  private tokenize(text: string): { inputIds: number[]; attentionMask: number[] } {
-    const maxLength = 128;
-    const lower = text.toLowerCase();
-
-    const vocab = this.getVocabulary();
-    const tokens: string[] = ['[CLS]'];
-
-    const words = lower.split(/\s+/).filter(Boolean);
-    for (const word of words) {
-      if (tokens.length >= maxLength - 1) break;
-      if (vocab[word]) {
-        tokens.push(word);
-      } else {
-        tokens.push('[UNK]');
-      }
-    }
-
-    tokens.push('[SEP]');
-
-    const inputIds: number[] = [];
-    const attentionMask: number[] = [];
-
-    for (let i = 0; i < maxLength; i++) {
-      if (i < tokens.length) {
-        const token = tokens[i];
-        const tokenId = vocab[token];
-        inputIds.push(tokenId ?? 100);
-        attentionMask.push(1);
-      } else {
-        inputIds.push(0);
-        attentionMask.push(0);
-      }
-    }
-
-    return { inputIds, attentionMask };
-  }
-
-  private getVocabulary(): Record<string, number> {
-    const baseVocab: Record<string, number> = {
-      '[PAD]': 0,
-      '[UNK]': 100,
-      '[CLS]': 101,
-      '[SEP]': 102,
-      'a': 1001, 'b': 1002, 'c': 1003, 'd': 1004, 'e': 1005,
-      'f': 1006, 'g': 1007, 'h': 1008, 'i': 1009, 'j': 1010,
-      'k': 1011, 'l': 1012, 'm': 1013, 'n': 1014, 'o': 1015,
-      'p': 1016, 'q': 1017, 'r': 1018, 's': 1019, 't': 1020,
-      'u': 1021, 'v': 1022, 'w': 1023, 'x': 1024, 'y': 1025, 'z': 1026,
-    };
-
-    const englishWords: Record<string, number> = {
-      'happy': 2001, 'great': 2002, 'good': 2003, 'amazing': 2004,
-      'wonderful': 2005, 'fantastic': 2006, 'excellent': 2007,
-      'joy': 2008, 'love': 2009, 'excited': 2010, 'grateful': 2011,
-      'blessed': 2012, 'hope': 2013, 'peaceful': 2014,
-      'proud': 2015, 'confident': 2016, 'inspired': 2017,
-      'motivated': 2018, 'optimistic': 2019,
-      'sad': 3001, 'bad': 3002, 'awful': 3003, 'terrible': 3004,
-      'horrible': 3005, 'depressed': 3006, 'anxious': 3007,
-      'worried': 3008, 'stressed': 3009, 'overwhelmed': 3010,
-      'lonely': 3011, 'angry': 3012, 'frustrated': 3013,
-      'disappointed': 3014, 'hopeless': 3015, 'tired': 3016,
-      'exhausted': 3017, 'pain': 3018, 'hurt': 3019,
-      'suicidal': 3020, 'kill': 3021, 'myself': 3022,
-      'self': 3023, 'harm': 3024, 'end': 3025, 'life': 3026,
-      'thanks': 4001, 'ok': 4002, 'okay': 4003, 'sure': 4004,
-    };
-
-    const arabicWords: Record<string, number> = {
-      'سعيد': 5001, 'رائع': 5002, 'جيد': 5003, 'ممتاز': 5004,
-      'جميل': 5005, 'مبهج': 5006, 'متحمس': 5007,
-      'شاكر': 5008, 'ممتن': 5009, 'أمل': 5010, 'سلام': 5011,
-      'فخور': 5012, 'واثق': 5013, 'مستوحى': 5014,
-      'راحة': 5015, 'سعادة': 5016, 'فرح': 5017, 'نجاح': 5018,
-      'حزين': 6001, 'سيء': 6002, 'تعبان': 6003, 'مكتئب': 6004,
-      'قلق': 6005, 'خائف': 6006, 'متوتر': 6007,
-      'وحيد': 6008, 'غاضب': 6009, 'محبط': 6010,
-      'يائس': 6011, 'متعب': 6012, 'منهك': 6013, 'ألم': 6014,
-      'انتحار': 6015, 'أقتل': 6016, 'نفسي': 6017,
-      'أؤذي': 6018, 'أنهي': 6019, 'حياتي': 6020,
-      'شكرا': 7001, 'تمام': 7002, 'حسنا': 7003, 'أكيد': 7004, 'طيب': 7005,
-    };
-
-    return { ...baseVocab, ...englishWords, ...arabicWords };
   }
 }
 

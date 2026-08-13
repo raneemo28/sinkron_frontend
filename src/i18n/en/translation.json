@@ -348,7 +348,9 @@
         "title": "We're here for you",
         "body": "If you're in crisis, please reach out to a professional or a trusted person in your life.",
         "hotline": "Emergency: 998 (UAE) / 112 (General)",
-        "dismiss": "I understand"
+        "dismiss": "I understand",
+        "blockedTitle": "Conversation Blocked",
+        "blockedBody": "This conversation is blocked for safety reasons. Please try again in {{hours}} hours."
     },
     "device": {
         "warningTitle": "Device Not Supported",

@@ -60,3 +60,29 @@ async function getDeviceId(): Promise<string> {
   }
   return id;
 }
+
+export async function scheduleDaily6PmReminder() {
+  await cancelDaily6PmReminder();
+  const identifier = await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Sinkron',
+      body: 'Complete your habits today!',
+      sound: true,
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
+      hour: 18,
+      minute: 0,
+      repeats: true,
+    },
+  });
+  await SecureStore.setItemAsync('daily_reminder_id', identifier);
+}
+
+export async function cancelDaily6PmReminder() {
+  const identifier = await SecureStore.getItemAsync('daily_reminder_id');
+  if (identifier) {
+    await Notifications.cancelScheduledNotificationAsync(identifier);
+    await SecureStore.deleteItemAsync('daily_reminder_id');
+  }
+}

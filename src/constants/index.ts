@@ -34,6 +34,11 @@ export const STREAK = {
   MS_PER_DAY: 24 * 60 * 60 * 1000,
 } as const;
 
+export const CRISIS = {
+  BLOCK_DAYS: 2,
+  BLOCK_MS: 2 * 24 * 60 * 60 * 1000,
+} as const;
+
 export const CALENDAR = {
   CELL_WIDTH: 75,
   HOUR_CELL_WIDTH: 65,

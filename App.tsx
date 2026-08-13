@@ -10,8 +10,11 @@ import { AppQueryClientProvider } from './src/app/providers/QueryClientProvider'
 import RootNavigator from './src/navigation/RootNavigator';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { NavigationContainer } from '@react-navigation/native';
+import * as DevMenu from 'expo-dev-menu';
 
 const FALLBACK_ERROR = 'App initialization error. Please check logs.';
+
+export const navigationRef: { current: any } = { current: null };
 
 export default function App() {
   useEffect(() => {
@@ -19,6 +22,17 @@ export default function App() {
       webClientId: '809307043814-dhcfjs99mo7hkqk4v91rvobp81m6648q.apps.googleusercontent.com',
       offlineAccess: false,
     });
+
+    if (__DEV__) {
+      DevMenu.registerDevMenuItems([
+        {
+          name: 'Open AI Debug',
+          callback: () => {
+            navigationRef.current?.navigate('AIDebug');
+          },
+        },
+      ]).catch(() => {});
+    }
   }, []);
 
   return (
@@ -31,6 +45,7 @@ export default function App() {
                 <DBProvider>
                   <AuthProvider>
                     <NavigationContainer
+                      ref={navigationRef}
                       linking={{
                         prefixes: ['sinkron://'],
                         config: {

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { useConversation } from './hooks/useConversation';
 import { useConversationStore } from '../../store/conversationStore';
+import { CRISIS } from '../../constants';
 import { DeviceCapabilityWarning } from '../../design-system/components/DeviceCapabilityWarning';
 
 type ConversationScreenRoute = { params?: { type?: string; triggerReason?: string; conversationId?: string } };
@@ -45,6 +46,7 @@ export default function ConversationScreen({ route, navigation }: { route: Conve
     dismissDeviceWarning,
     modelLoadError,
     clearModelLoadError,
+    dismissCrisis,
   } = useConversation({
     type,
     triggerReason,
@@ -72,7 +74,7 @@ export default function ConversationScreen({ route, navigation }: { route: Conve
 
       {risk && (
         <View style={styles.crisisOverlay}>
-          <CrisisCard onDismiss={() => setRisk(false)} />
+          <CrisisCard onDismiss={dismissCrisis} blockDays={CRISIS.BLOCK_DAYS} />
         </View>
       )}
 
@@ -164,7 +166,7 @@ export default function ConversationScreen({ route, navigation }: { route: Conve
       )}
 
       <View style={styles.inputRow}>
-        {type === 'socratic_questioning' && (
+        {type === 'socratic_questioning' && !showDeviceWarning && (
           <TouchableOpacity style={styles.skipBtn} onPress={handleSkip}>
             <Text style={styles.skipText}>{t('journal.skip')}</Text>
           </TouchableOpacity>
@@ -173,7 +175,7 @@ export default function ConversationScreen({ route, navigation }: { route: Conve
           style={[styles.micBtn, recording && styles.micBtnActive]}
           onPressIn={handleVoicePress}
           onPressOut={() => setRecording(false)}
-          disabled={type === 'reflective_journal' && !aiEnabled}
+          disabled={type === 'reflective_journal' && !aiEnabled || showDeviceWarning}
         >
           <Ionicons name="mic" size={20} color={recording ? colors.textInverse : colors.textPrimary} />
         </TouchableOpacity>
@@ -184,12 +186,12 @@ export default function ConversationScreen({ route, navigation }: { route: Conve
           placeholder={t('journal.typeMessage')}
           placeholderTextColor={colors.textSecondary}
           textAlign={isRTL ? 'right' : 'left'}
-          editable={!(type === 'reflective_journal' && !aiEnabled)}
+          editable={!(type === 'reflective_journal' && !aiEnabled || showDeviceWarning)}
         />
         <TouchableOpacity 
           style={[styles.sendBtn, !text.trim() && styles.sendBtnDisabled]} 
           onPress={() => send()}
-          disabled={!text.trim() || (type === 'reflective_journal' && !aiEnabled)}
+          disabled={!text.trim() || (type === 'reflective_journal' && !aiEnabled) || showDeviceWarning}
         >
           <Ionicons name="send" size={18} color={colors.textInverse} />
         </TouchableOpacity>
@@ -204,7 +206,7 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.textInverse, ...typography.h3 },
   headerRight: { width: 40 },
-  crisisOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg, zIndex: 100 },
+  crisisOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg, zIndex: 100 },
   summaryCard: { margin: spacing.md, padding: spacing.md, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border },
   summaryTitle: { ...typography.h3, color: colors.textPrimary, marginBottom: spacing.sm },
   summaryText: { ...typography.body, color: colors.textSecondary, marginTop: spacing.xs },

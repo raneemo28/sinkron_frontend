@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { localConversation, localMessage, localEntryAnalysis } from '../../db/schema';
 import { db } from '../../db/client';
 import { habitsApi } from '../../api/habits.api';
@@ -56,21 +56,30 @@ export class ConversationFinalizer implements IConversationFinalizer {
 
     const hasCommitment = parsed.commitment === true;
 
+    if (!parsed.core_value) return;
+
     await habitsApi.create({
-      categoryId,
+      categoryId: categoryId!,
       title: parsed.habit_title,
       coreValue: parsed.core_value,
-      planType: parsed.plan_type || 'Consistent',
-      intensity: hasCommitment ? (parsed.commitment_intensity ?? 1) : null,
-      duration: hasCommitment ? (parsed.schedule?.duration_minutes ?? 30) : null,
-      daysOfWeek: hasCommitment ? (parsed.schedule?.days_of_week || 'MON,TUE,WED,THU,FRI,SAT,SUN') : null,
-      scheduledTime: hasCommitment ? to24Hour(parsed.schedule?.scheduled_time) : null,
+      planType: (parsed.plan_type as "CONSISTENT" | "BUILD" | "CHALLENGE") || "CONSISTENT",
+      intensity: hasCommitment ? (parsed.commitment_intensity ) : undefined,
+      duration: hasCommitment ? (parsed.schedule?.duration_minutes ) : undefined,
+      daysOfWeek: hasCommitment ? (parsed.schedule?.days_of_week || 'MON,TUE,WED,THU,FRI,SAT,SUN') : undefined,
+      scheduledTime: hasCommitment ? (to24Hour(parsed.schedule?.scheduled_time) ?? undefined) : undefined,
     });
   }
 
   private async finalizeReflectiveJournal(conversationId: string): Promise<void> {
+    const messages = await db.query.localMessage.findMany({
+      where: eq(localMessage.conversationId, conversationId),
+      columns: { id: true },
+    });
+    const messageIds = messages.map((m: { id: string }) => m.id);
+    if (messageIds.length === 0) return;
+
     const entries = await db.query.localEntryAnalysis.findMany({
-      where: eq(localEntryAnalysis.conversationId, conversationId),
+      where: inArray(localEntryAnalysis.messageId, messageIds),
     });
     await conversationsApi.finalizeSession(
       conversationId,

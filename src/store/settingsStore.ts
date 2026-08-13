@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
+import { usersApi } from '../api/users.api';
 
 const SETTINGS_KEY = 'sinkron_settings';
 
@@ -62,5 +63,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const next = { ...current, ...partial };
     await secureStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
     set({ ...next, _loaded: true });
+
+    const backendPayload: Record<string, boolean> = {};
+    if (partial.aiAccessEnabled !== undefined) backendPayload.aiAccessEnabled = partial.aiAccessEnabled;
+    if (partial.notificationsEnabled !== undefined) backendPayload.notificationsEnabled = partial.notificationsEnabled;
+    if (Object.keys(backendPayload).length > 0) {
+      try {
+        await usersApi.updateSettings(backendPayload);
+      } catch {
+        // ignore backend sync failure — local settings already persisted
+      }
+    }
   },
 }));

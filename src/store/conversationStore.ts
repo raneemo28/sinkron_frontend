@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { Alert, Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import * as Speech from 'expo-speech';
 import { Orchestrator } from '../ai/orchestrator';
 import { scanText, loadSafetyTree } from '../ai/safety/ruleEngine';
@@ -12,6 +13,36 @@ import { eq } from 'drizzle-orm';
 import { useSettingsStore } from './settingsStore';
 import i18n from '../i18n';
 import { getDeviceTier, shouldLoadRealModels } from '../utils/deviceCapability';
+import { STREAK, CRISIS } from '../constants';
+
+const CRISIS_BLOCK_KEY = 'crisis_blocked_until';
+const CRISIS_BLOCK_DAYS = 2;
+
+async function loadCrisisBlock(): Promise<number | null> {
+  const raw = await SecureStore.getItemAsync(CRISIS_BLOCK_KEY);
+  if (!raw) return null;
+  const until = Number(raw);
+  return Number.isFinite(until) ? until : null;
+}
+
+async function saveCrisisBlock(until: number): Promise<void> {
+  await SecureStore.setItemAsync(CRISIS_BLOCK_KEY, String(until));
+}
+
+async function clearCrisisBlock(): Promise<void> {
+  await SecureStore.deleteItemAsync(CRISIS_BLOCK_KEY);
+}
+
+function isCrisisBlocked(until: number | null): boolean {
+  if (!until) return false;
+  return Date.now() < until;
+}
+
+function getCrisisBlockRemaining(until: number | null): number | null {
+  if (!until) return null;
+  const remaining = until - Date.now();
+  return remaining > 0 ? remaining : null;
+}
 
 export interface ConversationMessage {
   id: string;
@@ -37,6 +68,7 @@ export interface ConversationStore {
   showDeviceWarning: boolean;
   modelLoadError: 'ram' | 'network' | 'other' | null;
   modelLoadErrorShown: boolean;
+  crisisBlockedUntil: number | null;
   setText: (text: string) => void;
   setMessages: (messages: ConversationMessage[] | ((prev: ConversationMessage[]) => ConversationMessage[])) => void;
   setRisk: (risk: boolean) => void;
@@ -52,6 +84,7 @@ export interface ConversationStore {
   handleStopSpeaking: () => void;
   dismissDeviceWarning: () => void;
   clearModelLoadError: () => void;
+  dismissCrisis: () => void;
   initSession: (userId: string, type: string, triggerReason?: string, onFinalizeSuccess?: () => void) => Promise<void>;
   cleanup: () => void;
 }
@@ -78,6 +111,7 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
   showDeviceWarning: false,
   modelLoadError: null,
   modelLoadErrorShown: false,
+  crisisBlockedUntil: null,
 
   setText: (text: string) => set({ text }),
   setMessages: (messages) =>
@@ -93,7 +127,23 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
 
   clearModelLoadError: () => set({ modelLoadError: null }),
 
+  dismissCrisis: async () => {
+    const until = Date.now() + CRISIS.BLOCK_MS;
+    await saveCrisisBlock(until);
+    set({ risk: false, crisisBlockedUntil: until });
+  },
+
   send: async (messageText?: string) => {
+    const { crisisBlockedUntil } = get();
+    if (isCrisisBlocked(crisisBlockedUntil)) {
+      const remaining = getCrisisBlockRemaining(crisisBlockedUntil);
+      const hours = remaining ? Math.ceil(remaining / (1000 * 60 * 60)) : 0;
+      Alert.alert(
+        i18n.t('crisis.blockedTitle', 'Conversation Blocked'),
+        i18n.t('crisis.blockedBody', 'This conversation is blocked for safety reasons. Please try again in {{hours}} hours.', { hours })
+      );
+      return;
+    }
     const { type, aiEnabled, conversationId, setMessages, setRisk, setText, setLoading, deviceTier } = get();
     const userMsg = (messageText ?? get().text).trim();
     console.log('[ConversationStore] send called, userMsg:', userMsg, 'conversationId:', conversationId, 'aiEnabled:', aiEnabled, 'deviceTier:', deviceTier);
@@ -116,7 +166,9 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     const ruleHit = scanText(userMsg);
     console.log('[ConversationStore] ruleHit:', ruleHit);
     if (ruleHit.risk) {
-      setRisk(true);
+      const until = Date.now() + CRISIS.BLOCK_MS;
+      saveCrisisBlock(until).catch(() => {});
+      set({ risk: true, crisisBlockedUntil: until });
       setLoading(false);
       return;
     }
@@ -222,9 +274,11 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       const lastEntry =await db.query.localMessage.findFirst({
         where: eq(localMessage.conversationId, conversationId),
       });
-      const lastAnalysis = await db.query.localEntryAnalysis.findFirst({
+      var lastAnalysis;
+      if (lastEntry) {
+        lastAnalysis = await db.query.localEntryAnalysis.findFirst({
         where: eq(localEntryAnalysis.messageId, lastEntry.id),
-      });
+      });}
       const allMessages = await getMessages(conversationId);
       const assistantMessages = allMessages
         .filter((m: any) => m.role === 'assistant')
@@ -309,7 +363,15 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     await loadSafetyTree();
     const reason = triggerReason ?? '';
     if (scanText(reason).risk) {
-      set({ risk: true });
+      const until = Date.now() + CRISIS.BLOCK_MS;
+      await saveCrisisBlock(until);
+      set({ risk: true, crisisBlockedUntil: until });
+      return;
+    }
+
+    const crisisUntil = await loadCrisisBlock();
+    if (isCrisisBlocked(crisisUntil)) {
+      set({ risk: true, crisisBlockedUntil: crisisUntil });
       return;
     }
 
@@ -339,10 +401,10 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
 
   cleanup: () => {
     Speech.stop();
-    // Unload both LLM and classifier to fully free device memory.
     lifecycle.unloadForConversation();
     orchestratorInstance = null;
     sttInstance = null;
+    clearCrisisBlock().catch(() => {});
     set({
       text: '',
       messages: [],
@@ -358,6 +420,7 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       showDeviceWarning: false,
       modelLoadError: null,
       modelLoadErrorShown: false,
+      crisisBlockedUntil: null,
     });
   },
 }));

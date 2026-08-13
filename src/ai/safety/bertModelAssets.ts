@@ -1,10 +1,8 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { API_BASE_URL } from '../../config';
+import { conversationsApi } from '../../api/conversations.api';
 
 const BERT_MODEL_FILENAME = 'model_quantized.onnx';
 const ARABERT_MODEL_FILENAME = 'arabert_model_quantized.onnx';
-const BERT_MODEL_URL = `${API_BASE_URL}/models/${BERT_MODEL_FILENAME}`;
-const ARABERT_MODEL_URL = `${API_BASE_URL}/models/${ARABERT_MODEL_FILENAME}`;
 
 let cachedBertPath: string | null = null;
 let cachedArabertPath: string | null = null;
@@ -18,11 +16,29 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
-async function downloadBertWithRetry(url: string, destPath: string, retries = 2): Promise<void> {
+async function blobToBase64(blob: Blob): Promise<string> {
+  const arrayBuffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(arrayBuffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+async function writeBlobToFile(blob: Blob, destPath: string): Promise<void> {
+  const base64 = await blobToBase64(blob);
+  await FileSystem.writeAsStringAsync(destPath, base64, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+}
+
+async function downloadBertWithRetry(fetchFn: () => Promise<any>, destPath: string, retries = 2): Promise<void> {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       console.log(`[BertAssets] Download attempt ${attempt + 1} of ${retries + 1}`);
-      await withTimeout(FileSystem.downloadAsync(url, destPath), 60000);
+      const response = await withTimeout(fetchFn(), 60000);
+      await writeBlobToFile(response.data, destPath);
       return;
     } catch (e) {
       console.error(`[BertAssets] Download attempt ${attempt + 1} failed:`, e);
@@ -64,9 +80,9 @@ export async function ensureBertModelOnDisk(): Promise<string> {
       console.log('[BertAssets] Found suspiciously small BERT file, re-downloading. Size:', existing.size);
     }
 
-    console.log('[BertAssets] Downloading BERT from:', BERT_MODEL_URL);
+    console.log('[BertAssets] Downloading BERT via conversationsApi');
     try {
-      await downloadBertWithRetry(BERT_MODEL_URL, destPath);
+      await downloadBertWithRetry(conversationsApi.downloadBertOnnx, destPath);
       console.log('[BertAssets] BERT download completed');
     } catch (e) {
       console.error('[BertAssets] BERT download failed after retries:', e);
@@ -116,9 +132,9 @@ export async function ensureArabertModelOnDisk(): Promise<string> {
       console.log('[BertAssets] Found suspiciously small AraBERT file, re-downloading. Size:', existing.size);
     }
 
-    console.log('[BertAssets] Downloading AraBERT from:', ARABERT_MODEL_URL);
+    console.log('[BertAssets] Downloading AraBERT via conversationsApi');
     try {
-      await downloadBertWithRetry(ARABERT_MODEL_URL, destPath);
+      await downloadBertWithRetry(conversationsApi.downloadArabertOnnx, destPath);
       console.log('[BertAssets] AraBERT download completed');
     } catch (e) {
       console.error('[BertAssets] AraBERT download failed after retries:', e);

@@ -59,6 +59,7 @@ export function useConversation({ type, triggerReason, onFinalizeSuccess }: UseC
     dismissDeviceWarning: store.dismissDeviceWarning,
     modelLoadError: store.modelLoadError,
     clearModelLoadError: store.clearModelLoadError,
+    dismissCrisis: store.dismissCrisis,
   };
 }
 

@@ -6,10 +6,10 @@ import { localSession, localUser, localCategory, localHabit, localCommitment, lo
 import { eq } from 'drizzle-orm';
 import { devicesApi } from '../../api/devices.api';
 import { usersApi } from '../../api/users.api';
+import { authApi } from '../../api/auth.api';
 import { syncBadgesFromBackend } from '../../db/repositories/badgeRepository';
-import { AUTH } from '../../constants';
 import { generateUuid } from '../../utils/uuid';
-import api from '../../api/client';
+import { clearAllLocalData as clearDb } from '../../db/utils/clearLocalData';
 
 interface LoginResponse {
   accessToken: string;
@@ -45,7 +45,7 @@ export async function checkSession(): Promise<AuthState | null> {
   if (!session?.accessToken) return null;
 
   try {
-    const { data } = await api.get('/users/me', { signal: AbortSignal.timeout(AUTH.SESSION_CHECK_TIMEOUT_MS) });
+    const { data } = await usersApi.getProfile();
     const userData = data?.user;
     if (!userData?.id) return null;
 
@@ -112,19 +112,7 @@ export async function logout(): Promise<void> {
 }
 
 export async function clearAllLocalData(): Promise<void> {
-  await db.delete(localSession);
-  await db.delete(localUser);
-  await db.delete(localCategory);
-  await db.delete(localHabit);
-  await db.delete(localCommitment);
-  await db.delete(localCompletionLog);
-  await db.delete(localStreak);
-  await db.delete(localBadge);
-  await db.delete(localUserBadge);
-  await db.delete(localConversation);
-  await db.delete(localMessage);
-  await db.delete(localEntryAnalysis);
-  await db.delete(syncQueue);
+  await clearDb();
 }
 
 export async function giveConsent(): Promise<void> {
@@ -142,20 +130,20 @@ export async function registerDeviceToken(token: string): Promise<void> {
 
 export async function login(email: string, password: string): Promise<LoginResponse> {
   const timezone = (getLocales()[0] as { timeZone?: string } | undefined)?.timeZone || 'UTC';
-  const response = await api.post('/users/auth/login', { email, password, deviceId: await getDeviceId(), platform: Platform.OS.toUpperCase() });
+  const response = await authApi.login({ email, password, deviceId: await getDeviceId(), platform: Platform.OS.toUpperCase() });
   return response.data;
 }
 
 export async function register(email: string, password: string, timezone: string): Promise<{ message: string; userId: string }> {
-  const response = await api.post('/users/auth/register', { email, password, timezone});
+  const response = await authApi.register({ email, password, timezone });
   return response.data;
 }
 
 export async function verifyEmail(token: string): Promise<void> {
-  await api.post('/users/auth/verify-email', { token });
+  await authApi.verifyEmail(token);
 }
 
 export async function googleLogin(idToken: string): Promise<LoginResponse> {
-  const response = await api.post('/users/auth/google/token', { idToken });
+  const response = await authApi.google(idToken);
   return response.data;
 }

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { useConversation } from './hooks/useConversation';
 import { useConversationStore } from '../../store/conversationStore';
+import { CRISIS } from '../../constants';
 import { DeviceCapabilityWarning } from '../../design-system/components/DeviceCapabilityWarning';
 
 type SocraticLoopScreenRoute = { params?: { triggerReason?: string } };
@@ -39,6 +40,7 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
     dismissDeviceWarning,
     modelLoadError,
     clearModelLoadError,
+    dismissCrisis,
   } = useConversation({
     type: 'socratic_questioning',
     triggerReason,
@@ -94,7 +96,11 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
           </View>
         </View>
       )}
-      {risk && <CrisisCard onDismiss={() => setRisk(false)} />}
+      {risk && (
+        <View style={styles.crisisOverlay}>
+          <CrisisCard onDismiss={dismissCrisis} blockDays={CRISIS.BLOCK_DAYS} />
+        </View>
+      )}
 
       <FlatList
         ref={flatListRef}
@@ -127,13 +133,18 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
       )}
 
       <View style={styles.inputRow}>
-        <TouchableOpacity style={styles.skipBtn} onPress={handleSkip}>
+        <TouchableOpacity 
+          style={styles.skipBtn} 
+          onPress={handleSkip}
+          disabled={showDeviceWarning}
+        >
           <Text style={styles.skipText}>{t('journal.skip')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.micBtn, recording && styles.micBtnActive]}
           onPressIn={handleVoicePress}
           onPressOut={() => setRecording(false)}
+          disabled={showDeviceWarning}
         >
           <Ionicons name="mic" size={20} color={recording ? colors.textInverse : colors.textPrimary} />
         </TouchableOpacity>
@@ -144,11 +155,12 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
           placeholder={t('journal.typeMessage')}
           placeholderTextColor={colors.textSecondary}
           textAlign={isRTL ? 'right' : 'left'}
+          editable={!showDeviceWarning}
         />
         <TouchableOpacity 
           style={[styles.sendBtn, !text.trim() && styles.sendBtnDisabled]} 
           onPress={() => send()}
-          disabled={!text.trim()}
+          disabled={!text.trim() || showDeviceWarning}
         >
           <Ionicons name="send" size={18} color={colors.textInverse} />
         </TouchableOpacity>
@@ -163,7 +175,7 @@ const styles = StyleSheet.create({
   backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: colors.textInverse, ...typography.h3 },
   headerRight: { width: 40 },
-  crisisOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg, zIndex: 100 },
+  crisisOverlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg, zIndex: 100 },
   list: { padding: spacing.md, gap: spacing.sm },
   typingRow: { padding: spacing.sm, alignItems: 'center' },
   typingBubble: { flexDirection: 'row', backgroundColor: colors.chatAssistant, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: 16, gap: 4 },
