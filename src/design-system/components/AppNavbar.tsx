@@ -47,7 +47,7 @@ export function AppNavbar({
 
 const styles = StyleSheet.create({
   navbar: {
-    height: 56,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
