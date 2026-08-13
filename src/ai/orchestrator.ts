@@ -1,5 +1,5 @@
 import { scanText } from './safety/ruleEngine';
-import { localMessage, localEntryAnalysis, localConversation } from '../db/schema';
+import { localMessage, localEntryAnalysis, localConversation, syncQueue } from '../db/schema';
 import { db } from '../db/client';
 import { createId } from '../db/utils/id';
 import { ModelLifecycleManager } from './lifecycle/modelLifecycle';
@@ -232,9 +232,9 @@ export class Orchestrator {
       timestamp: Date.now(),
     });
 
-    await addMessage(conversationId, 'assistant', llmResult.reply);
+    const assistantMessageId = await addMessage(conversationId, 'assistant', llmResult.reply);
     const cbtTechnique = CbtTechniqueDetector.detect(llmResult.reply);
-    await saveEntryAnalysis(conversationId, classification.score, classification.label, cbtTechnique);
+    await saveEntryAnalysis(assistantMessageId, classification.score, classification.label, cbtTechnique);
 
     const finalizeData = tryParseFinalJson(llmResult.reply) as Record<string, unknown> | undefined;
 
@@ -256,11 +256,14 @@ export class Orchestrator {
 async function addMessage(conversationId: string, role: 'user' | 'assistant', content: string) {
   const id = createId();
   await db.insert(localMessage).values({ id, conversationId, role, content, createdAt: new Date() });
+  return id;
 }
 
-async function saveEntryAnalysis(conversationId: string, moodRating: number, emotionDetected: string, cbtTechniqueSuggested?: string) {
+async function saveEntryAnalysis(messageId: string, moodRating: number, emotionDetected: string, cbtTechniqueSuggested?: string) {
   const id = createId();
-  await db.insert(localEntryAnalysis).values({ id, conversationId, moodRating, emotionDetected, cbtTechniqueSuggested, isSynced: false });
+  await db.insert(localEntryAnalysis).values({ id, messageId, moodRating, emotionDetected, cbtTechniqueSuggested, isSynced: false });
+  await db.insert(syncQueue).values({ id: createId(), entityType: 'local_entry_analysis', entityId: id, action: 'create' });
+  return { id, messageId, moodRating, emotionDetected, cbtTechniqueSuggested };
 }
 
 function tryParseFinalJson(text: string): Record<string, unknown> | null {

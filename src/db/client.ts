@@ -6,6 +6,7 @@ import { id as initialSchemaId, sql as initialSchemaSql } from './migrations/001
 import { id as expiresAtId, sql as expiresAtSql } from './migrations/002_add_expires_at_to_session';
 import { id as intensityId, sql as intensitySql } from './migrations/003_add_intensity_to_commitment';
 import { id as globalStreakId, sql as globalStreakSql } from './migrations/004_add_global_streak_table';
+import { id as messageIdEntryAnalysisId, sql as messageIdEntryAnalysisSql } from './migrations/005_add_message_id_to_entry_analysis';
 
 let initializedDb: ReturnType<typeof drizzle> | null = null;
 
@@ -30,5 +31,6 @@ export async function initializeDatabase() {
     { id: expiresAtId, sql: expiresAtSql },
     { id: intensityId, sql: intensitySql },
     { id: globalStreakId, sql: globalStreakSql },
+    { id: messageIdEntryAnalysisId, sql: messageIdEntryAnalysisSql },
   ], expoDb);
 }

@@ -128,9 +128,8 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
   clearModelLoadError: () => set({ modelLoadError: null }),
 
   dismissCrisis: async () => {
-    const until = Date.now() + CRISIS.BLOCK_MS;
-    await saveCrisisBlock(until);
-    set({ risk: false, crisisBlockedUntil: until });
+    await clearCrisisBlock();
+    set({ risk: false, crisisBlockedUntil: null });
   },
 
    send: async (messageText?: string) => {
