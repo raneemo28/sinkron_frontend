@@ -136,7 +136,7 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
         <TouchableOpacity 
           style={styles.skipBtn} 
           onPress={handleSkip}
-          disabled={showDeviceWarning}
+          disabled={showDeviceWarning || risk}
         >
           <Text style={styles.skipText}>{t('journal.skip')}</Text>
         </TouchableOpacity>
@@ -144,7 +144,7 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
           style={[styles.micBtn, recording && styles.micBtnActive]}
           onPressIn={handleVoicePress}
           onPressOut={() => setRecording(false)}
-          disabled={showDeviceWarning}
+          disabled={showDeviceWarning || risk}
         >
           <Ionicons name="mic" size={20} color={recording ? colors.textInverse : colors.textPrimary} />
         </TouchableOpacity>
@@ -155,12 +155,12 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
           placeholder={t('journal.typeMessage')}
           placeholderTextColor={colors.textSecondary}
           textAlign={isRTL ? 'right' : 'left'}
-          editable={!showDeviceWarning}
+          editable={!showDeviceWarning && !risk}
         />
         <TouchableOpacity 
           style={[styles.sendBtn, !text.trim() && styles.sendBtnDisabled]} 
           onPress={() => send()}
-          disabled={!text.trim() || showDeviceWarning}
+          disabled={!text.trim() || showDeviceWarning || risk}
         >
           <Ionicons name="send" size={18} color={colors.textInverse} />
         </TouchableOpacity>

@@ -175,7 +175,7 @@ export default function ConversationScreen({ route, navigation }: { route: Conve
           style={[styles.micBtn, recording && styles.micBtnActive]}
           onPressIn={handleVoicePress}
           onPressOut={() => setRecording(false)}
-          disabled={type === 'reflective_journal' && !aiEnabled || showDeviceWarning}
+          disabled={type === 'reflective_journal' && !aiEnabled || showDeviceWarning || risk}
         >
           <Ionicons name="mic" size={20} color={recording ? colors.textInverse : colors.textPrimary} />
         </TouchableOpacity>
@@ -186,12 +186,12 @@ export default function ConversationScreen({ route, navigation }: { route: Conve
           placeholder={t('journal.typeMessage')}
           placeholderTextColor={colors.textSecondary}
           textAlign={isRTL ? 'right' : 'left'}
-          editable={!(type === 'reflective_journal' && !aiEnabled || showDeviceWarning)}
+          editable={!(type === 'reflective_journal' && !aiEnabled || showDeviceWarning || risk)}
         />
         <TouchableOpacity 
           style={[styles.sendBtn, !text.trim() && styles.sendBtnDisabled]} 
           onPress={() => send()}
-          disabled={!text.trim() || (type === 'reflective_journal' && !aiEnabled) || showDeviceWarning}
+          disabled={!text.trim() || (type === 'reflective_journal' && !aiEnabled) || showDeviceWarning || risk}
         >
           <Ionicons name="send" size={18} color={colors.textInverse} />
         </TouchableOpacity>
