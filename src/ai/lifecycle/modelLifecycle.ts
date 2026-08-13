@@ -51,37 +51,57 @@ export class ModelLifecycleManager {
   }
 
   async loadModel(name: string): Promise<void> {
+    console.log('[Lifecycle] loadModel called:', name, 'already loaded:', this.loadedModels.has(name));
     if (this.loadedModels.has(name)) return;
 
     switch (name) {
       case 'llm':
+        console.log('[Lifecycle] Loading LLM model...');
         this.llm = new LlmService();
         try {
           await this.llm.loadModel();
-        } catch {
+          console.log('[Lifecycle] Real LLM loaded successfully');
+        } catch (e) {
+          console.log('[Lifecycle] Real LLM failed, falling back to mock:', e);
           this.llm = new MockLlmService();
           await this.llm.loadModel();
+          console.log('[Lifecycle] Mock LLM loaded');
         }
         break;
       case 'stt':
+        console.log('[Lifecycle] Loading STT model...');
         await this.stt.loadModel();
+        console.log('[Lifecycle] STT loaded');
         break;
       case 'tts':
+        console.log('[Lifecycle] Loading TTS model...');
         await this.tts.loadModel();
+        console.log('[Lifecycle] TTS loaded');
         break;
       case 'classifier':
+        console.log('[Lifecycle] Loading classifier...');
         try {
           const bert = await getBertClassifier();
+          console.log('[Lifecycle] Got BERT classifier, loading model for language:', this.currentLanguage);
           if ('loadModel' in bert && typeof bert.loadModel === 'function') {
             await bert.loadModel(this.currentLanguage);
-            this.bertClassifier = bert as BertClassifierServiceImpl;
-            this.classifier = bert as any;
+            console.log('[Lifecycle] BERT loadModel completed, isLoaded:', bert.isLoaded());
+            if (bert.isLoaded()) {
+              this.bertClassifier = bert as BertClassifierServiceImpl;
+              this.classifier = bert as any;
+              console.log('[Lifecycle] Using BERT classifier');
+            } else {
+              console.log('[Lifecycle] BERT not loaded after loadModel, falling back');
+              throw new Error('BERT classifier not available');
+            }
           } else {
             throw new Error('Invalid BERT classifier');
           }
-        } catch {
+        } catch (e) {
+          console.log('[Lifecycle] BERT classifier failed, falling back to rule-based:', e);
           this.classifier = new ClassifierService();
           await this.classifier.loadModel();
+          console.log('[Lifecycle] Rule-based classifier loaded');
         }
         break;
       default:
@@ -89,6 +109,7 @@ export class ModelLifecycleManager {
     }
 
     this.loadedModels.add(name);
+    console.log('[Lifecycle] Model loaded and added to set:', name, 'total loaded:', this.loadedModels.size);
   }
 
   async unloadModel(name: string): Promise<void> {

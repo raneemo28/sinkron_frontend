@@ -11,6 +11,7 @@ import { localEntryAnalysis } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { useSettingsStore } from './settingsStore';
 import i18n from '../i18n';
+import { getDeviceTier, shouldLoadRealModels } from '../utils/deviceCapability';
 
 export interface ConversationMessage {
   id: string;
@@ -32,6 +33,8 @@ export interface ConversationStore {
   speaking: boolean;
   summary: { mood: number; tone: string; text: string } | null;
   aiEnabled: boolean;
+  deviceTier: 'high' | 'medium' | 'low';
+  showDeviceWarning: boolean;
   setText: (text: string) => void;
   setMessages: (messages: ConversationMessage[] | ((prev: ConversationMessage[]) => ConversationMessage[])) => void;
   setRisk: (risk: boolean) => void;
@@ -45,6 +48,7 @@ export interface ConversationStore {
   handleFinalize: () => Promise<void>;
   handleSpeak: (speakText: string) => void;
   handleStopSpeaking: () => void;
+  dismissDeviceWarning: () => void;
   initSession: (userId: string, type: string, triggerReason?: string, onFinalizeSuccess?: () => void) => Promise<void>;
   cleanup: () => void;
 }
@@ -67,30 +71,42 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
   speaking: false,
   summary: null,
   aiEnabled: true,
+  deviceTier: 'medium',
+  showDeviceWarning: false,
 
-  setText: (text) => set({ text }),
+  setText: (text: string) => set({ text }),
   setMessages: (messages) => set({ messages: typeof messages === 'function' ? messages(get().messages) : messages }),
-  setRisk: (risk) => set({ risk }),
-  setLoading: (loading) => set({ loading }),
-  setRecording: (recording) => set({ recording }),
-  setFinalizing: (finalizing) => set({ finalizing }),
-  setSummary: (summary) => set({ summary }),
+  setRisk: (risk: boolean) => set({ risk }),
+  setLoading: (loading: boolean) => set({ loading }),
+  setRecording: (recording: boolean) => set({ recording }),
+  setFinalizing: (finalizing: boolean) => set({ finalizing }),
+  setSummary: (summary) => set({ summary: typeof summary === 'function' ? (summary as any)(get().summary) : summary }),
+
+  dismissDeviceWarning: () => set({ showDeviceWarning: false }),
 
   send: async (messageText?: string) => {
-    const { type, aiEnabled, conversationId, setMessages, setRisk, setText, setLoading } = get();
+    const { type, aiEnabled, conversationId, setMessages, setRisk, setText, setLoading, deviceTier } = get();
     const userMsg = (messageText ?? get().text).trim();
+    console.log('[ConversationStore] send called, userMsg:', userMsg, 'conversationId:', conversationId, 'aiEnabled:', aiEnabled, 'deviceTier:', deviceTier);
     if (!userMsg || !conversationId) return;
     if (messageText === undefined) setText('');
     setMessages((m) => [...m, { id: String(Date.now()), role: 'user', content: userMsg }]);
     setLoading(true);
 
     if (type === 'reflective_journal' && !aiEnabled) {
-      setMessages((m) => [...m, { id: String(Date.now() + 1), role: 'assistant', content: i18n.t('journal.aiDisabledBody', 'AI is currently disabled. Please enable it in settings.') }]);
+      Alert.alert(i18n.t('journal.aiDisabledTitle', 'AI Disabled'), i18n.t('journal.aiDisabledBody', 'AI is currently disabled. Please enable it in settings.'));
+      setLoading(false);
+      return;
+    }
+
+    if (!shouldLoadRealModels(deviceTier)) {
+      Alert.alert(i18n.t('device.warningTitle', 'Device Not Supported'), i18n.t('journal.deviceNotSupported', 'Your device cannot run the real AI models. Using simple replies instead.'));
       setLoading(false);
       return;
     }
 
     const ruleHit = scanText(userMsg);
+    console.log('[ConversationStore] ruleHit:', ruleHit);
     if (ruleHit.risk) {
       setRisk(true);
       setLoading(false);
@@ -102,8 +118,21 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     }, 5000);
 
     try {
+      const lifecycle = ModelLifecycleManager.getInstance();
+      console.log('[ConversationStore] Models loaded - classifier:', lifecycle.isModelLoaded('classifier'), 'llm:', lifecycle.isModelLoaded('llm'));
+      if (!lifecycle.isModelLoaded('classifier') || !lifecycle.isModelLoaded('llm')) {
+        console.log('[ConversationStore] Loading models in foreground...');
+        await Promise.race([
+          lifecycle.loadForConversation(i18n.language as 'en' | 'ar'),
+          new Promise((resolve) => setTimeout(resolve, 30000)),
+        ]);
+        console.log('[ConversationStore] Model loading race completed');
+      }
+
       if (!orchestratorInstance) orchestratorInstance = new Orchestrator();
+      console.log('[ConversationStore] Calling processUserTurn...');
       const result = await orchestratorInstance.processUserTurn(userMsg, conversationId, type);
+      console.log('[ConversationStore] processUserTurn result:', result);
       clearTimeout(fallbackTimer);
 
       if (result?.risk) {
@@ -118,9 +147,10 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
           setTimeout(() => get().handleFinalize(), 1500);
         }
       }
-    } catch {
+    } catch (e) {
       clearTimeout(fallbackTimer);
-      setMessages((m) => [...m, { id: String(Date.now() + 3), role: 'assistant', content: i18n.t('journal.somethingWentWrong', 'Something went wrong.') }]);
+      console.error('[ConversationStore] send failed:', e);
+      Alert.alert(i18n.t('common.error', 'Error'), i18n.t('journal.somethingWentWrong', 'Something went wrong. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -200,12 +230,15 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
 
   initSession: async (userId: string, type: string, triggerReason?: string, onFinalizeSuccess?: () => void) => {
     const settings = useSettingsStore.getState();
+    const tier = await getDeviceTier();
 
     set({
       type,
       triggerReason,
       onFinalizeSuccess,
       aiEnabled: settings.aiAccessEnabled ?? true,
+      deviceTier: tier,
+      showDeviceWarning: false,
       text: '',
       messages: [],
       loading: false,
@@ -223,15 +256,24 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       return;
     }
 
-    await lifecycle.loadForConversation(i18n.language as 'en' | 'ar');
+    const session = await startSession(userId, type, triggerReason);
+    set({ conversationId: session.id, messages: await getMessages(session.id) });
+
     const safetyCheck = await loadSafetyTree();
     const reason = triggerReason ?? '';
     if (scanText(reason).risk) {
       set({ risk: true });
       return;
     }
-    const session = await startSession(userId, type, triggerReason);
-    set({ conversationId: session.id, messages: await getMessages(session.id) });
+
+    if (!shouldLoadRealModels(tier)) {
+      set({ showDeviceWarning: true });
+      return;
+    }
+
+    lifecycle.loadForConversation(i18n.language as 'en' | 'ar').catch((e) => {
+      console.error('Background model loading failed:', e);
+    });
   },
 
   cleanup: () => {
@@ -250,6 +292,8 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       speaking: false,
       summary: null,
       aiEnabled: true,
+      deviceTier: 'medium',
+      showDeviceWarning: false,
     });
   },
 }));

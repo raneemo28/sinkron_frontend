@@ -9,6 +9,8 @@ import { detectWritingDirection } from '../../i18n/writingDirection';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { useConversation } from './hooks/useConversation';
+import { useConversationStore } from '../../store/conversationStore';
+import { DeviceCapabilityWarning } from '../../design-system/components/DeviceCapabilityWarning';
 
 type SocraticLoopScreenRoute = { params?: { triggerReason?: string } };
 type SocraticLoopScreenNavigation = { goBack: () => void; navigate: (screen: string, params?: object) => void };
@@ -33,6 +35,8 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
     handleFinalize,
     headerTitle,
     finalizeText,
+    showDeviceWarning,
+    dismissDeviceWarning,
   } = useConversation({
     type: 'socratic_questioning',
     triggerReason,
@@ -56,6 +60,9 @@ export default function SocraticLoopScreen({ route, navigation }: { route: Socra
         <View style={styles.headerRight} />
       </View>
 
+      {showDeviceWarning && (
+        <DeviceCapabilityWarning onDismiss={dismissDeviceWarning} />
+      )}
       {risk && <CrisisCard onDismiss={() => setRisk(false)} />}
 
       <FlatList
@@ -145,3 +152,7 @@ const styles = StyleSheet.create({
   finalizeText: { color: colors.textInverse, fontWeight: '700', fontSize: 16 },
   textRTL: { textAlign: 'right' },
 });
+
+
+
+

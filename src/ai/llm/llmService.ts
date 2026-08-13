@@ -25,12 +25,17 @@ export class LlmService implements ILlmService {
 
   async loadModel() {
     if (this.loaded) return;
-    if (loadPromise) return loadPromise;
+    if (loadPromise) {
+      console.log('[LLM] Load already in progress, returning existing promise');
+      return loadPromise;
+    }
 
     loadPromise = (async () => {
       try {
+        console.log('[LLM] Starting model load...');
         const { ensureModelOnDisk } = await import('../lifecycle/modelAssets');
         const modelPath = await ensureModelOnDisk();
+        console.log('[LLM] Model on disk:', modelPath);
 
       const mod = await import('llama.rn');
       const raw = mod.default || mod.initLlama || mod;
@@ -50,15 +55,21 @@ export class LlmService implements ILlmService {
       });
 
         this.loaded = true;
+        console.log('[LLM] Model loaded successfully');
       } catch (e) {
         console.error('Failed to load real LLM model, falling back to mock:', e);
         llamaContext = null;
         this.loaded = false;
+        loadPromise = null;
         throw e;
       }
     })();
 
-    return loadPromise;
+    try {
+      return await loadPromise;
+    } finally {
+      loadPromise = null;
+    }
   }
 
   async unloadModel() {

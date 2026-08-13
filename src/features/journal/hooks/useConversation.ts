@@ -60,5 +60,11 @@ export function useConversation({ type, triggerReason, onFinalizeSuccess }: UseC
     headerTitle: type === 'socratic_questioning' ? i18n.t('journal.socraticFlow') : i18n.t('journal.reflectiveJournal'),
     finalizeText: store.finalizing ? i18n.t('journal.saving') : type === 'socratic_questioning' ? i18n.t('journal.createHabit') : i18n.t('journal.saveEntry'),
     aiEnabled: store.aiEnabled,
+    showDeviceWarning: store.showDeviceWarning,
+    dismissDeviceWarning: store.dismissDeviceWarning,
   };
 }
+
+
+
+

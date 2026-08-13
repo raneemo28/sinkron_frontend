@@ -22,12 +22,8 @@ async function getOrt() {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
     }
-    
-    if (!ort || !ort.InferenceSession) {
-      throw new Error('ONNX runtime not available. Ensure the app is built with expo-dev-client and onnxruntime-react-native native module is linked.');
-    }
   }
-  return ort;
+  return ort || null;
 }
 
 export interface BertClassifierService {
@@ -43,32 +39,47 @@ export class BertClassifierServiceImpl implements BertClassifierService {
   private session: any = null;
   private loaded = false;
   private modelType: 'bert' | 'arabert' | null = null;
+  private loadPromise: Promise<void> | null = null;
 
   async loadModel(language: 'en' | 'ar' = 'en'): Promise<void> {
     if (this.loaded && this.modelType === (language === 'ar' ? 'arabert' : 'bert')) return;
+    if (this.loadPromise) {
+      console.log('[BERT] Load already in progress, returning existing promise');
+      return this.loadPromise;
+    }
+
+    this.loadPromise = (async () => {
+      try {
+        const modelUri = language === 'ar'
+          ? await ensureArabertModelOnDisk()
+          : await ensureBertModelOnDisk();
+
+        const ort = await getOrt();
+        if (!ort || !ort.InferenceSession) {
+          console.warn('ONNX runtime not available — BERT classifier disabled, falling back to rule-based classifier.');
+          return;
+        }
+
+        this.session = await ort.InferenceSession.create(modelUri, {
+          executionProviders: ['xnnpack', 'cpu'],
+        });
+
+        this.modelType = language === 'ar' ? 'arabert' : 'bert';
+        this.loaded = true;
+        console.log('[BERT] Model loaded successfully, type:', this.modelType);
+      } catch (e) {
+        console.error('Failed to load BERT/AraBERT model:', e);
+        this.session = null;
+        this.loaded = false;
+        this.modelType = null;
+        throw e;
+      }
+    })();
 
     try {
-      const modelUri = language === 'ar'
-        ? await ensureArabertModelOnDisk()
-        : await ensureBertModelOnDisk();
-
-      const ort = await getOrt();
-      if (!ort || !ort.InferenceSession) {
-        throw new Error('ONNX InferenceSession not available');
-      }
-
-      this.session = await ort.InferenceSession.create(modelUri, {
-        executionProviders: ['xnnpack', 'cpu'],
-      });
-
-      this.modelType = language === 'ar' ? 'arabert' : 'bert';
-      this.loaded = true;
-    } catch (e) {
-      console.error('Failed to load BERT/AraBERT model:', e);
-      this.session = null;
-      this.loaded = false;
-      this.modelType = null;
-      throw e;
+      return await this.loadPromise;
+    } finally {
+      this.loadPromise = null;
     }
   }
 

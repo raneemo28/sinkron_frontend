@@ -152,6 +152,7 @@
         "eveningCheckin": "Evening check-in",
         "aiDisabledTitle": "AI Access Disabled",
         "aiDisabledBody": "Enable AI Access in Account Settings to use the reflective journal.",
+        "deviceNotSupported": "Your device cannot run the real AI models. Using simple replies instead.",
         "aiDisabledButton": "Go to Settings",
         "comingSoon": "Coming Soon",
         "fullHistoryComingSoon": "Full conversation history will be available here soon."
@@ -332,5 +333,15 @@
         "body": "If you're in crisis, please reach out to a professional or a trusted person in your life.",
         "hotline": "Emergency: 998 (UAE) / 112 (General)",
         "dismiss": "I understand"
+    },
+    "device": {
+        "warningTitle": "Device Not Supported",
+        "warningMessage": "Your device cannot handle the real AI models. The app will work with a simple alternative.",
+        "iUnderstand": "I Understand",
+        "notSupported": "Your device cannot run the real AI models. Using simple replies instead."
     }
 }
+
+
+
+

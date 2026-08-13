@@ -9,6 +9,8 @@ import { detectWritingDirection } from '../../i18n/writingDirection';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { useConversation } from './hooks/useConversation';
+import { useConversationStore } from '../../store/conversationStore';
+import { DeviceCapabilityWarning } from '../../design-system/components/DeviceCapabilityWarning';
 
 type ConversationScreenRoute = { params?: { type?: string; triggerReason?: string; conversationId?: string } };
 type ConversationScreenNavigation = { goBack: () => void; navigate: (screen: string, params?: object) => void };
@@ -199,3 +201,6 @@ const styles = StyleSheet.create({
   disabledBtn: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, backgroundColor: colors.accentBlue, borderRadius: radii.md },
   disabledBtnText: { color: colors.textInverse, fontWeight: '600' },
 });
+
+
+
