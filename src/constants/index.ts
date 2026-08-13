@@ -43,12 +43,6 @@ export const CALENDAR = {
   DEFAULT_DURATION_MINUTES: 60,
 } as const;
 
-export const REMINDER = {
-  HOUR: 18,
-  MINUTE: 0,
-  SECOND: 0,
-  MILLISECOND: 0,
-} as const;
 
 export const ORCHESTRATOR = {
   MAX_REPHRASE_RETRIES: 3,

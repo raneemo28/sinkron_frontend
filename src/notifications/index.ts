@@ -3,7 +3,6 @@ import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { devicesApi } from '../api/devices.api';
-import { scheduleDaily6PmReminder, cancelDaily6PmReminder } from './notificationScheduler';
 import { generateUuid } from '../utils/uuid';
 
 Notifications.setNotificationHandler({
@@ -52,8 +51,6 @@ export async function requestNotificationPermission() {
   const { status } = await Notifications.requestPermissionsAsync();
   return status;
 }
-
-export { scheduleDaily6PmReminder, cancelDaily6PmReminder };
 
 async function getDeviceId(): Promise<string> {
   let id = await SecureStore.getItemAsync('device_id');

@@ -7,7 +7,7 @@ import { ModelLifecycleManager } from '../ai/lifecycle/modelLifecycle';
 import { SttService } from '../ai/stt/mockSttService';
 import { startSession, getMessages } from '../db/repositories/conversationRepository';
 import { db } from '../db/client';
-import { localEntryAnalysis } from '../db/schema';
+import { localEntryAnalysis, localMessage } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { useSettingsStore } from './settingsStore';
 import i18n from '../i18n';
@@ -219,8 +219,11 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     try {
       if (!orchestratorInstance) orchestratorInstance = new Orchestrator();
       await orchestratorInstance.finalizeConversation(conversationId, type);
+      const lastEntry =await db.query.localMessage.findFirst({
+        where: eq(localMessage.conversationId, conversationId),
+      });
       const lastAnalysis = await db.query.localEntryAnalysis.findFirst({
-        where: eq(localEntryAnalysis.conversationId, conversationId),
+        where: eq(localEntryAnalysis.messageId, lastEntry.id),
       });
       const allMessages = await getMessages(conversationId);
       const assistantMessages = allMessages

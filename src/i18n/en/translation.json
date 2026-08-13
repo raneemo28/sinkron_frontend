@@ -10,9 +10,18 @@
         "no": "No",
         "retry": "Retry",
         "offline": "You are offline",
-        "offlineMessage": "You are offline — changes will sync when connected",
+        "offlineMessage": "You are offline â€” changes will sync when connected",
         "syncFailed": "Sync failed",
-        "syncFailedBanner": "Sync failed — pull to retry"
+        "syncFailedBanner": "Sync failed â€” pull to retry"
+    },
+    "errors": {
+        "network": {
+            "networkError": "Network error. Please check your connection.",
+            "timeout": "Connection timed out. Please try again.",
+            "econnaborted": "Connection timed out.",
+            "enotfound": "Server not found. Please check your connection.",
+            "econnrefused": "Connection to server was refused."
+        }
     },
     "navigation": {
         "home": "Home",
@@ -147,7 +156,7 @@
         "saving": "Saving...",
         "speaking": "Speaking...",
         "stop": "Stop",
-        "noProblemKeepGoing": "No problem — let's keep going with a default plan.",
+        "noProblemKeepGoing": "No problem â€” let's keep going with a default plan.",
         "modelDownloadFailed": "Model Unavailable",
         "modelDownloadFailedBody": "The AI model could not be loaded. We will use a fallback assistant instead.",
         "modelRamInsufficientTitle": "Not Enough Memory",
@@ -230,7 +239,7 @@
         "dontHaveAccount": "Don't have an account?",
         "logIn": "Log In",
         "emailPlaceholder": "name@example.com",
-        "passwordPlaceholder": "••••••••",
+        "passwordPlaceholder": "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢",
         "passwordPlaceholderRegister": "Create a strong password",
         "confirmPasswordPlaceholder": "Confirm your new password",
         "newPasswordPlaceholder": "Enter your new password",
@@ -254,7 +263,7 @@
         "appWillReload": "The app will reload to apply the new language.",
         "syncFailed": "Sync Failed",
         "syncFailedMessage": "Some changes could not be synced. Please check your connection and try again.",
-        "syncFailedBanner": "Sync failed — pull to retry",
+        "syncFailedBanner": "Sync failed â€” pull to retry",
         "retry": "Retry",
         "deleteAccount": "Delete Account",
         "deleteAccountConfirm": "This action cannot be undone. All your data will be permanently removed.",

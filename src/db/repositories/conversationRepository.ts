@@ -24,9 +24,9 @@ export async function getMessages(conversationId: string) {
   return db.query.localMessage.findMany({ where: eq(localMessage.conversationId, conversationId) });
 }
 
-export async function saveEntryAnalysis(conversationId: string, moodRating?: number, emotionDetected?: string, cbtTechniqueSuggested?: string) {
+export async function saveEntryAnalysis(messageId: string, moodRating?: number, emotionDetected?: string, cbtTechniqueSuggested?: string) {
   const id = createId();
-  await db.insert(localEntryAnalysis).values({ id, conversationId, moodRating, emotionDetected, cbtTechniqueSuggested, isSynced: false });
+  await db.insert(localEntryAnalysis).values({ id, messageId, moodRating, emotionDetected, cbtTechniqueSuggested, isSynced: false });
   await db.insert(syncQueue).values({ id: createId(), entityType: 'local_entry_analysis', entityId: id, action: 'create' });
-  return { id, conversationId, moodRating, emotionDetected, cbtTechniqueSuggested };
+  return { id, messageId, moodRating, emotionDetected, cbtTechniqueSuggested };
 }

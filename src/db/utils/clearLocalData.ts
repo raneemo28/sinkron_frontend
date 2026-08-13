@@ -1,5 +1,5 @@
 import { db } from '../client';
-import { localHabit, localCategory, localCompletionLog, localStreak, localBadge, localUserBadge, localConversation, localMessage, localEntryAnalysis, syncQueue, localCommitment, localSession } from '../schema';
+import { localHabit, localCategory, localCompletionLog, localStreak, globalStreak, localBadge, localUserBadge, localConversation, localMessage, localEntryAnalysis, syncQueue, localCommitment, localSession } from '../schema';
 import { sql } from 'drizzle-orm';
 
 const TABLES_TO_CLEAR = [
@@ -8,6 +8,7 @@ const TABLES_TO_CLEAR = [
   localConversation,
   localCompletionLog,
   localStreak,
+  globalStreak,
   localBadge,
   localUserBadge,
   localHabit,

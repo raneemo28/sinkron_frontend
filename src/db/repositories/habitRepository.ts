@@ -1,6 +1,6 @@
 import { db } from '../client';
-import { localCompletionLog, localHabit, localStreak, syncQueue } from '../schema';
-import { eq, sql } from 'drizzle-orm';
+import { localCompletionLog, localHabit, localStreak, globalStreak, localSession, syncQueue } from '../schema';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { createId } from '../utils/id';
 import { computeStreak } from '../../utils/streakCalculator';
 import { cancelDaily6PmReminder } from '../../notifications';
@@ -16,10 +16,13 @@ export async function completeHabit(habitId: string, date: string) {
   const log = { id: createId(), habitId, date, completedAt: new Date(), isSynced: false };
   await db.insert(localCompletionLog).values(log);
   
-  // Recalculate streak values locally
   await recalcLocalStreak(habitId);
   
-  // Cancel 6:00 PM reminder since at least one habit is completed today
+  const session = await db.query.localSession.findFirst();
+  if (session?.userId) {
+    await recalcGlobalStreak(session.userId);
+  }
+  
   const todayStr = new Date().toISOString().split('T')[0];
   if (date === todayStr) {
     await cancelDaily6PmReminder();
@@ -106,5 +109,31 @@ async function recalcLocalStreak(habitId: string) {
     await db.update(localStreak).set({ currentStreak, bestStreak, lastCompletedDate }).where(eq(localStreak.habitId, habitId));
   } else {
     await db.insert(localStreak).values({ id: createId(), habitId, currentStreak, bestStreak, lastCompletedDate });
+  }
+}
+
+async function recalcGlobalStreak(userId: string) {
+  const habits = await db.query.localHabit.findMany();
+  if (!habits.length) return;
+  
+  const habitIds = habits.map((h: any) => h.id);
+  const logs = await db.query.localCompletionLog.findMany({ where: inArray(localCompletionLog.habitId, habitIds) });
+  
+  const dateSet = new Set<string>(logs.map((l: any) => l.date));
+  const sortedDates: string[] = Array.from(dateSet).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const computation = computeStreak(sortedDates.map((d) => new Date(d)), today);
+  const existing = await db.query.globalStreak.findFirst({ where: eq(globalStreak.userId, userId) });
+  const previousBest = existing?.bestStreak ?? 0;
+  const bestStreak = computation ? Math.max(previousBest, computation.streakLength) : previousBest;
+  const currentStreak = computation && computation.isAlive ? computation.streakLength : 0;
+  const lastCompletedDate = computation ? computation.mostRecentDate.toISOString().split('T')[0] : null;
+
+  if (existing) {
+    await db.update(globalStreak).set({ currentStreak, bestStreak, lastCompletedDate }).where(eq(globalStreak.userId, userId));
+  } else {
+    await db.insert(globalStreak).values({ id: createId(), userId, currentStreak, bestStreak, lastCompletedDate });
   }
 }

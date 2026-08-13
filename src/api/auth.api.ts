@@ -7,9 +7,9 @@ export const authApi = {
     api.post('/users/auth/register', payload),
   verifyEmail: (token: string) =>
     api.post('/users/auth/verify-email', { token }),
-  refresh: (payload: { refreshToken: string }) =>
-    api.post('/users/auth/refresh', { refreshToken: payload.refreshToken }),
-  logout: () => api.post('/users/auth/logout'),
+  refresh: (payload: { refreshToken: string ,deviceId?: string }) =>
+    api.post('/users/auth/refresh', { refreshToken: payload.refreshToken , deviceId: payload.deviceId }),
+  logout: (refreshToken?: string, allDevices?: boolean) => api.post('/users/auth/logout', { refreshToken, allDevices }),
   forgotPassword: (payload: { email: string }) =>
     api.post('/users/auth/forgot-password', payload),
   resetPassword: (payload: { token: string; password: string }) =>

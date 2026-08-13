@@ -24,7 +24,7 @@ interface CommitmentSyncPayload {
   scheduledTime: string;
   duration: number;
   daysOfWeek: string;
-  intensity?: number;
+  intensity: number;
 }
 
 interface CategorySyncPayload {
@@ -148,8 +148,7 @@ class CommitmentStrategy implements SyncStrategy {
     }
 
     const rawPayload = parsePayload(item.payload);
-    const mappedPayload = mapLocalCommitmentToBackend(rawPayload);
-    return handler(mappedPayload, entityId);
+    return handler(rawPayload, entityId);
   }
 
   getTable() {
@@ -237,18 +236,20 @@ export async function checkDuplicate(item: SyncQueueItem): Promise<boolean> {
   return strategy.checkDuplicate(item);
 }
 
-export function mapLocalCommitmentToBackend(localData: unknown): CommitmentSyncPayload {
-  if (!localData || typeof localData !== 'object') return { title: '', scheduledTime: '09:00', duration: 60, daysOfWeek: '', intensity: 1 };
-  const data = localData as Record<string, unknown>;
-  const startTime = (data.startTime as string) || '09:00';
-  const endTime = (data.endTime as string) || '10:00';
-  const [startH, startM] = startTime.split(':').map(Number);
-  const [endH, endM] = endTime.split(':').map(Number);
-  const duration = (endH * 60 + endM) - (startH * 60 + startM);
+export function mapBackendCommitmentToLocal(backendData: unknown): Record<string, unknown> {
+  if (!backendData || typeof backendData !== 'object') return {};
+  const data = backendData as Record<string, unknown>;
+  const scheduledTime = (data.scheduledTime as string) || '09:00';
+  const duration = (data.duration as number) || 60;
+  const [startH, startM] = scheduledTime.split(':').map(Number);
+  const totalMinutes = startH * 60 + startM + duration;
+  const endH = Math.floor(totalMinutes / 60);
+  const endM = totalMinutes % 60;
+  const endTime = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
   return {
     title: data.title as string,
-    scheduledTime: startTime,
-    duration: duration > 0 ? duration : 60,
+    startTime: scheduledTime,
+    endTime: endTime,
     daysOfWeek: data.daysOfWeek as string,
     intensity: (data.intensity as number) ?? 1,
   };
@@ -286,6 +287,5 @@ export function parsePayload(raw: string | null): Record<string, unknown> {
   }
 }
 
-// Backward-compatible exports
 export const handlers: Record<string, SyncHandler> = getHandlers();
 export const serverIdMap: Record<string, any> = getServerIdMap();

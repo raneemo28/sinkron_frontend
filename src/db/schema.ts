@@ -14,7 +14,6 @@ export const localCategory = sqliteTable('local_category', {
   id: text('id').primaryKey().$defaultFn(() => createId()),
   name: text('name').notNull(),
   description: text('description'),
-  hasHabits: integer('has_habits', { mode: 'boolean' }).notNull().default(false),
   isSynced: integer('is_synced', { mode: 'boolean' }).notNull().default(false),
   serverId: text('server_id'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
@@ -23,7 +22,7 @@ export const localCategory = sqliteTable('local_category', {
 export const localHabit = sqliteTable('local_habit', {
   id: text('id').primaryKey().$defaultFn(() => createId()),
   title: text('title').notNull(),
-  categoryId: text('category_id').references(() => localCategory.id),
+  categoryId: text('category_id').references(() => localCategory.id, { onDelete: 'restrict' }),
   frequency: text('frequency').notNull(),
   planType: text('plan_type').notNull(),
   coreValue: text('core_value'),
@@ -101,7 +100,7 @@ export const localMessage = sqliteTable('local_message', {
 
 export const localEntryAnalysis = sqliteTable('local_entry_analysis', {
   id: text('id').primaryKey().$defaultFn(() => createId()),
-  conversationId: text('conversation_id').references(() => localConversation.id),
+  messageId: text('message_id').references(() => localMessage.id),
   moodRating: integer('mood_rating'),
   emotionDetected: text('emotion_detected'),
   cbtTechniqueSuggested: text('cbt_technique_suggested'),
@@ -122,7 +121,7 @@ export const syncQueue = sqliteTable('sync_queue', {
 
 export const localSession = sqliteTable('local_session', {
   id: text('id').primaryKey().$defaultFn(() => createId()),
-  userId: text('user_id'),
+  userId: text('user_id').references(() => localUser.id).notNull(),
   accessToken: text('access_token'),
   refreshToken: text('refresh_token'),
   expiresAt: integer('expires_at', { mode: 'timestamp' }),
@@ -131,4 +130,11 @@ export const localSession = sqliteTable('local_session', {
 export const localMigration = sqliteTable('_migrations', {
   id: text('id').primaryKey(),
   appliedAt: integer('applied_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+});
+export const globalStreak = sqliteTable('global_streak', {
+  id: text('id').primaryKey().$defaultFn(() => createId()),
+  userId: text('user_id').references(() => localUser.id).notNull(),
+  currentStreak: integer('current_streak').notNull().default(0),
+  bestStreak: integer('best_streak').notNull().default(0),
+  lastCompletedDate: text('last_completed_date'),
 });

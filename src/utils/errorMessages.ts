@@ -1,3 +1,5 @@
+﻿import i18n from '../i18n';
+
 export function extractErrorMessage(error: unknown, fallback: string): string {
   const raw = (error as { response?: { data?: { message?: string } } })?.response?.data?.message
     || (error as { response?: { data?: string } })?.response?.data
@@ -12,14 +14,17 @@ export function extractErrorMessage(error: unknown, fallback: string): string {
   }
 }
 
-export const NETWORK_ERROR_TRANSLATIONS: Record<string, string> = {
-  'Network Error': 'خطأ في الشبكة. يرجى التحقق من الاتصال.',
-  'timeout of 8000ms exceeded': 'انتهت مهلة الاتصال. يرجى المحاولة مرة أخرى.',
-  'ECONNABORTED': 'انتهت مهلة الاتصال.',
-  'ENOTFOUND': 'لا يمكن العثور على الخادم. يرجى التحقق من الاتصال.',
-  'ECONNREFUSED': 'تم رفض الاتصال بالخادم.',
+const NETWORK_ERROR_KEYS: Record<string, string> = {
+  'Network Error': 'errors.network.networkError',
+  'timeout of 8000ms exceeded': 'errors.network.timeout',
+  'ECONNABORTED': 'errors.network.econnaborted',
+  'ENOTFOUND': 'errors.network.enotfound',
+  'ECONNREFUSED': 'errors.network.econnrefused',
 };
 
 export function translateNetworkError(message: string): string {
-  return NETWORK_ERROR_TRANSLATIONS[message] || message;
+  const key = NETWORK_ERROR_KEYS[message];
+  if (!key) return message;
+  const translated = i18n.t(key);
+  return translated === key ? message : translated;
 }

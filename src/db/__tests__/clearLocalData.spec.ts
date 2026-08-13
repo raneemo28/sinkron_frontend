@@ -21,7 +21,7 @@ describe('clearLocalData', () => {
     await clearAllLocalData();
 
     expect(db.transaction).toHaveBeenCalled();
-    expect(mockTx.delete).toHaveBeenCalledTimes(11);
+    expect(mockTx.delete).toHaveBeenCalledTimes(12);
   });
 
   it('should clear all data tables except session via clearLocalDataExceptSession', async () => {
@@ -32,6 +32,6 @@ describe('clearLocalData', () => {
 
     await clearLocalDataExceptSession();
 
-    expect(mockTx.delete).toHaveBeenCalledTimes(11);
+    expect(mockTx.delete).toHaveBeenCalledTimes(12);
   });
 });

@@ -7,13 +7,7 @@ export interface StreakComputation {
   mostRecentDate: Date;
 }
 
-/**
- * Computes streak length and liveness.
- *
- * Streak length = number of most-recent consecutive completion days.
- * A streak is "alive" if the most recent completion is within the grace period
- * (<= STREAK_GRACE_DAYS missed days). The streak resets on the 4th missed day.
- */
+
 export function computeStreak(
   datesDesc: Date[],
   today: Date,
