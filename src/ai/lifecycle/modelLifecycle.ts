@@ -175,6 +175,30 @@ export class ModelLifecycleManager {
     await this.loadModel('llm');
   }
 
+  async loadMockForConversation(language?: 'en' | 'ar') {
+    if (language) {
+      this.setLanguage(language);
+    }
+    await this.loadMockClassifier();
+    await this.loadMockLlm();
+  }
+
+  async loadMockClassifier() {
+    if (this.loadedModels.has('classifier')) return;
+    this.classifier = new ClassifierService();
+    await this.classifier.loadModel();
+    this.loadedModels.add('classifier');
+    console.log('[Lifecycle] Rule-based classifier loaded (mock path)');
+  }
+
+  async loadMockLlm() {
+    if (this.loadedModels.has('llm')) return;
+    this.llm = new MockLlmService(this.currentLanguage);
+    await this.llm.loadModel();
+    this.loadedModels.add('llm');
+    console.log('[Lifecycle] Mock LLM loaded (language:', this.currentLanguage, ')');
+  }
+
   /**
    * Unloads both the LLM and the classifier to fully free memory after a
    * conversation ends.

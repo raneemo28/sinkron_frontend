@@ -112,7 +112,7 @@ export async function ensureModelOnDisk(
     onProgress?.(0);
 
     try {
-      await withTimeout(FileSystem.downloadAsync(MODEL_URL, destPath), 120_000);
+      await withTimeout(FileSystem.downloadAsync(MODEL_URL, destPath), 300_000);
       console.log('[ModelAssets] Model download completed');
     } catch (e) {
       console.error('[ModelAssets] Model download failed:', e);

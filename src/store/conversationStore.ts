@@ -189,12 +189,19 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     try {
       const lifecycle = ModelLifecycleManager.getInstance();
       console.log('[ConversationStore] Models loaded — classifier:', lifecycle.isModelLoaded('classifier'), 'llm:', lifecycle.isModelLoaded('llm'));
+
+      const { deviceTier } = get();
       if (!lifecycle.isModelLoaded('classifier') || !lifecycle.isModelLoaded('llm')) {
-        console.log('[ConversationStore] Loading models in foreground...');
-        await Promise.race([
-          lifecycle.loadForConversation(i18n.language as 'en' | 'ar'),
-          new Promise((resolve) => setTimeout(resolve, 30000)),
-        ]);
+        if (!shouldLoadRealModels(deviceTier)) {
+          console.log('[ConversationStore] Device cannot handle real models — loading mock only');
+          await lifecycle.loadMockForConversation(i18n.language as 'en' | 'ar');
+        } else {
+          console.log('[ConversationStore] Loading models in foreground...');
+          await Promise.race([
+            lifecycle.loadForConversation(i18n.language as 'en' | 'ar'),
+            new Promise((resolve) => setTimeout(resolve, 30000)),
+          ]);
+        }
         console.log('[ConversationStore] Model loading race completed');
       }
 
