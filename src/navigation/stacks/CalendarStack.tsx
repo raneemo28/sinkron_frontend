@@ -5,7 +5,7 @@ import Calendar from '../../features/insights/Calendar';
 const CalendarStack = () => {
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <StackScreen name="Calendar" component={Calendar} />
+      <StackScreen name="CalendarScreen" component={Calendar} />
     </Stack>
   );
 };

@@ -35,6 +35,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.lg,
+    zIndex: 999,
+    elevation: 999,
   },
   card: {
     backgroundColor: colors.surface,

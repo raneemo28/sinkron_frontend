@@ -5,7 +5,12 @@ import { createId } from '../utils/id';
 
 export async function startSession(userId: string, type: string, triggerReason?: string) {
   const id = createId();
-  await db.insert(localConversation).values({ id, userId, type, triggerReason, isSynced: false });
+  try {
+    await db.insert(localConversation).values({ id, userId, type, triggerReason, isSynced: false });
+  } catch (e) {
+    console.error('Failed to insert conversation with userId, retrying without userId:', e);
+    await db.insert(localConversation).values({ id, type, triggerReason, isSynced: false });
+  }
   await db.insert(syncQueue).values({ id: createId(), entityType: 'local_conversation', entityId: id, action: 'create', payload: JSON.stringify({ updatedAt: Date.now() }) });
   return { id, userId, type, status: 'active', triggerReason };
 }

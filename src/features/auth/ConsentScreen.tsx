@@ -5,19 +5,14 @@ import { colors, spacing, radii, typography } from '../../design-system/tokens';
 import { useTranslation } from 'react-i18next';
 import { extractErrorMessage } from '../../utils/errorMessages';
 import { Screen, AppNavbar } from '../../design-system/components';
-import { RootStackParamList } from '../../navigation/RootStackParamList';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-type ConsentScreenNavigation = NativeStackNavigationProp<RootStackParamList, 'Consent'>;
-
-export default function ConsentScreen({ navigation }: { navigation: ConsentScreenNavigation }) {
+export default function ConsentScreen() {
   const { giveConsent, logout } = useAuth();
   const { t } = useTranslation();
 
   const handleAccept = async () => {
     try {
       await giveConsent();
-      navigation.replace('Main');
     } catch (e: any) {
       Alert.alert(t('common.error'), extractErrorMessage(e, t('consent.failedSaveConsent')));
     }
@@ -28,8 +23,6 @@ export default function ConsentScreen({ navigation }: { navigation: ConsentScree
       await logout();
     } catch (e) {
       console.error('Logout failed:', e);
-    } finally {
-      navigation.replace('Login');
     }
   };
 

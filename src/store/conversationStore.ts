@@ -133,8 +133,11 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     set({ risk: false, crisisBlockedUntil: until });
   },
 
-  send: async (messageText?: string) => {
+   send: async (messageText?: string) => {
     const { crisisBlockedUntil } = get();
+    const { type, aiEnabled, conversationId, setMessages, setRisk, setText, setLoading, deviceTier } = get();
+    const userMsg = (messageText ?? get().text).trim();
+
     if (isCrisisBlocked(crisisBlockedUntil)) {
       const remaining = getCrisisBlockRemaining(crisisBlockedUntil);
       const hours = remaining ? Math.ceil(remaining / (1000 * 60 * 60)) : 0;
@@ -142,12 +145,15 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         i18n.t('crisis.blockedTitle', 'Conversation Blocked'),
         i18n.t('crisis.blockedBody', 'This conversation is blocked for safety reasons. Please try again in {{hours}} hours.', { hours })
       );
+      if (messageText === undefined) setText('');
       return;
     }
-    const { type, aiEnabled, conversationId, setMessages, setRisk, setText, setLoading, deviceTier } = get();
-    const userMsg = (messageText ?? get().text).trim();
+
     console.log('[ConversationStore] send called, userMsg:', userMsg, 'conversationId:', conversationId, 'aiEnabled:', aiEnabled, 'deviceTier:', deviceTier);
-    if (!userMsg || !conversationId) return;
+    if (!userMsg || !conversationId) {
+      if (messageText === undefined) setText('');
+      return;
+    }
     if (messageText === undefined) setText('');
     setMessages((m) => [...m, { id: String(Date.now()), role: 'user', content: userMsg }]);
     setLoading(true);

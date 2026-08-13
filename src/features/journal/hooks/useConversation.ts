@@ -17,7 +17,12 @@ export function useConversation({ type, triggerReason, onFinalizeSuccess }: UseC
   const store = useConversationStore();
 
   useEffect(() => {
-    store.initSession(userId, type, triggerReason, onFinalizeSuccess);
+    let mounted = true;
+    store.initSession(userId, type, triggerReason, onFinalizeSuccess).catch((e) => {
+      if (mounted) {
+        console.error('[useConversation] initSession failed:', e);
+      }
+    });
 
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'background' || state === 'inactive') {
@@ -27,6 +32,7 @@ export function useConversation({ type, triggerReason, onFinalizeSuccess }: UseC
     });
 
     return () => {
+      mounted = false;
       subscription.remove();
       store.cleanup();
     };

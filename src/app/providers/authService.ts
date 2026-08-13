@@ -26,6 +26,16 @@ interface AuthState {
   consentGiven: boolean;
 }
 
+async function ensureLocalUser(userId: string, email: string, name?: string) {
+  const existing = await db.query.localUser.findFirst({ where: eq(localUser.id, userId) });
+  if (existing) return existing;
+
+  const byEmail = await db.query.localUser.findFirst({ where: eq(localUser.email, email) });
+  if (byEmail) return byEmail;
+
+  await db.insert(localUser).values({ id: userId, email, name });
+}
+
 export async function getDeviceId(): Promise<string> {
   let id = await SecureStore.getItemAsync('device_id');
   if (!id) {
@@ -55,6 +65,8 @@ export async function checkSession(): Promise<AuthState | null> {
     }
     await SecureStore.setItemAsync('user_id', userData.id);
 
+    await ensureLocalUser(userData.id, userData.email, userData.name);
+
     return { user: { id: userData.id, email: userData.email, name: userData.name }, consentGiven: await loadConsentStatus() };
   } catch {
     return null;
@@ -78,6 +90,8 @@ export async function storeSession(data: LoginResponse): Promise<AuthState> {
     } catch (e) {
       console.error('Failed to store session in DB:', e);
     }
+
+    await ensureLocalUser(userId, data.user.email, data.user.name);
 
     const previousUserId = await SecureStore.getItemAsync('user_id');
 
