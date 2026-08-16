@@ -215,6 +215,23 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
               await lifecycle.loadMockForConversation(i18n.language as 'en' | 'ar');
             }
           }
+
+          // If the timeout fired before real models finished loading,
+          // wait for the in-flight download to complete or fall back to mock.
+          if (!lifecycle.isModelLoaded('classifier') || !lifecycle.isModelLoaded('llm')) {
+            console.log('[ConversationStore] Model loading timed out, waiting for in-flight download or falling back...');
+            try {
+              await Promise.race([
+                lifecycle.loadForConversation(i18n.language as 'en' | 'ar'),
+                new Promise((resolve) => setTimeout(resolve, 120000)),
+              ]);
+            } catch (e) {
+              console.error('[ConversationStore] Extended model loading failed:', e);
+            }
+            if (!lifecycle.isModelLoaded('classifier') || !lifecycle.isModelLoaded('llm')) {
+              await lifecycle.loadMockForConversation(i18n.language as 'en' | 'ar');
+            }
+          }
         }
         console.log('[ConversationStore] Model loading race completed');
       }

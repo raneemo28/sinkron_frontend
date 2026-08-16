@@ -17,20 +17,19 @@ export interface ILlmService {
   completion(request: LlmRequest): Promise<LlmResponse>;
 }
 
-let llamaContext: { completion: (params: { messages: { role: string; content: string }[] }) => Promise<{ text: string; tokens_predicted?: number }>; release: () => Promise<void> } | null = null;
-let loadPromise: Promise<void> | null = null;
-
 export class LlmService implements ILlmService {
   private loaded = false;
+  private llamaContext: { completion: (params: { messages: { role: string; content: string }[] }) => Promise<{ text: string; tokens_predicted?: number }>; release: () => Promise<void> } | null = null;
+  private loadPromise: Promise<void> | null = null;
 
   async loadModel() {
     if (this.loaded) return;
-    if (loadPromise) {
+    if (this.loadPromise) {
       console.log('[LLM] Load already in progress, returning existing promise');
-      return loadPromise;
+      return this.loadPromise;
     }
 
-    loadPromise = (async () => {
+    this.loadPromise = (async () => {
       try {
         console.log('[LLM] Starting model load...');
         const { ensureModelOnDisk } = await import('../lifecycle/modelAssets');
@@ -45,7 +44,7 @@ export class LlmService implements ILlmService {
         throw new Error('llama.rn init function not found');
       }
 
-      llamaContext = await initLlama({
+      this.llamaContext = await initLlama({
         model: modelPath,
         n_ctx: 2048,
         n_batch: 512,
@@ -58,32 +57,32 @@ export class LlmService implements ILlmService {
         console.log('[LLM] Model loaded successfully');
       } catch (e) {
         console.error('Failed to load real LLM model, falling back to mock:', e);
-        llamaContext = null;
+        this.llamaContext = null;
         this.loaded = false;
-        loadPromise = null;
+        this.loadPromise = null;
         throw e;
       }
     })();
 
     try {
-      return await loadPromise;
+      return await this.loadPromise;
     } finally {
-      loadPromise = null;
+      this.loadPromise = null;
     }
   }
 
   async unloadModel() {
     if (!this.loaded) return;
     try {
-      if (llamaContext) {
-        await llamaContext.release();
+      if (this.llamaContext) {
+        await this.llamaContext.release();
       }
     } catch {
       // ignore release errors
     } finally {
-      llamaContext = null;
+      this.llamaContext = null;
       this.loaded = false;
-      loadPromise = null;
+      this.loadPromise = null;
     }
   }
 
@@ -92,7 +91,7 @@ export class LlmService implements ILlmService {
   }
 
   async completion(request: LlmRequest): Promise<LlmResponse> {
-    if (!this.loaded || !llamaContext) {
+    if (!this.loaded || !this.llamaContext) {
       throw new Error('LLM model not loaded');
     }
 
@@ -104,7 +103,7 @@ export class LlmService implements ILlmService {
     ];
 
     try {
-      const result = await llamaContext.completion({ messages });
+      const result = await this.llamaContext.completion({ messages });
       const reply = result.text || '';
       const tokensGenerated = result.tokens_predicted ?? reply.split(/\s+/).length;
       const latencyMs = Date.now() - start;
