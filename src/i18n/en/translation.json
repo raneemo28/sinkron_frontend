@@ -171,7 +171,9 @@
         "deviceNotSupported": "Your device cannot run the real AI models. Using simple replies instead.",
         "aiDisabledButton": "Go to Settings",
         "comingSoon": "Coming Soon",
-        "fullHistoryComingSoon": "Full conversation history will be available here soon."
+        "fullHistoryComingSoon": "Full conversation history will be available here soon.",
+        "aiError": "I'm having trouble responding right now. Please try again in a moment.",
+        "aiRephraseError": "I'm having trouble rephrasing that. Let's try a different angle—could you tell me more?"
     },
     "calendar": {
         "calendar": "Calendar",
@@ -359,7 +361,3 @@
         "notSupported": "Your device cannot run the real AI models. Using simple replies instead."
     }
 }
-
-
-
-

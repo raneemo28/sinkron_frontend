@@ -6,7 +6,7 @@ let ort: any = null;
 
 async function getOrt() {
   if (!ort) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 1; attempt++) {
       try {
         const mod = await import('onnxruntime-react-native');
         const candidate = mod.default || mod;
@@ -19,7 +19,7 @@ async function getOrt() {
         console.error(`ONNX runtime load attempt ${attempt + 1} failed:`, e);
       }
       
-      if (attempt < 2) {
+      if (attempt < 0) {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
     }
@@ -73,7 +73,7 @@ export class BertClassifierServiceImpl implements BertClassifierService {
             require('../models/Arabert/vocab.txt'),
             {
               doLowerCase: false,
-              modelMaxLength: 512,
+              modelMaxLength: 128,
               unkToken: '[UNK]',
               sepToken: '[SEP]',
               padToken: '[PAD]',
@@ -86,7 +86,7 @@ export class BertClassifierServiceImpl implements BertClassifierService {
             require('../models/bert/vocab.txt'),
             {
               doLowerCase: true,
-              modelMaxLength: 512,
+              modelMaxLength: 256,
               unkToken: '[UNK]',
               sepToken: '[SEP]',
               padToken: '[PAD]',

@@ -12,7 +12,7 @@ export const authApi = {
   logout: (refreshToken?: string, allDevices?: boolean) => api.post('/users/auth/logout', { refreshToken, allDevices }),
   forgotPassword: (payload: { email: string }) =>
     api.post('/users/auth/forgot-password', payload),
-  resetPassword: (payload: { token: string; password: string }) =>
+  resetPassword: (payload: { token: string; newPassword: string }) =>
     api.post('/users/auth/reset-password', payload),
   google: (idToken: string) => api.post('/users/auth/google/token', { idToken }),
 };

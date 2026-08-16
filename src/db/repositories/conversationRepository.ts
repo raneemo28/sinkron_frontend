@@ -11,7 +11,13 @@ export async function startSession(userId: string, type: string, triggerReason?:
     console.error('Failed to insert conversation with userId, retrying without userId:', e);
     await db.insert(localConversation).values({ id, type, triggerReason, isSynced: false });
   }
-  await db.insert(syncQueue).values({ id: createId(), entityType: 'local_conversation', entityId: id, action: 'create', payload: JSON.stringify({ updatedAt: Date.now() }) });
+  await db.insert(syncQueue).values({
+    id: createId(),
+    entityType: 'local_conversation',
+    entityId: id,
+    action: 'create',
+    payload: JSON.stringify({ userId, type, triggerReason, updatedAt: Date.now() }),
+  });
   return { id, userId, type, status: 'active', triggerReason };
 }
 
@@ -32,6 +38,10 @@ export async function getMessages(conversationId: string) {
 export async function saveEntryAnalysis(messageId: string, moodRating?: number, emotionDetected?: string, cbtTechniqueSuggested?: string) {
   const id = createId();
   await db.insert(localEntryAnalysis).values({ id, messageId, moodRating, emotionDetected, cbtTechniqueSuggested, isSynced: false });
-  await db.insert(syncQueue).values({ id: createId(), entityType: 'local_entry_analysis', entityId: id, action: 'create' });
+  // Entry analysis is transient; it will be sent via finalizeSession, not via sync queue
   return { id, messageId, moodRating, emotionDetected, cbtTechniqueSuggested };
+}
+
+export async function updateConversationServerId(id: string, serverId: string) {
+  await db.update(localConversation).set({ serverId }).where(eq(localConversation.id, id));
 }

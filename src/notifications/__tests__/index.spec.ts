@@ -78,7 +78,7 @@ describe('notifications', () => {
       expect(result).toBe('push-token');
       expect(devicesApi.registerToken).toHaveBeenCalledWith({
         deviceId: 'device-id',
-        token: 'push-token',
+        pushToken: 'push-token',
         platform: expect.any(String),
       });
     });

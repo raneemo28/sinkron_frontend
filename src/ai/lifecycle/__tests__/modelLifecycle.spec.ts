@@ -4,6 +4,7 @@ import { LlmService as MockLlmService } from '../../llm/mockLlmService';
 import { SttService } from '../../stt/mockSttService';
 import { TtsService } from '../../tts/mockTtsService';
 import { ClassifierService } from '../../safety/mockClassifier';
+import { RamError, NetworkDownloadError } from '../../lifecycle/modelAssets';
 
 const mockLlmLoadModel = jest.fn();
 const mockLlmUnloadModel = jest.fn();
@@ -21,9 +22,28 @@ jest.mock('llama.rn', () => ({
   initLlama: jest.fn(),
 }));
 
-jest.mock('../../lifecycle/modelAssets', () => ({
-  ensureModelOnDisk: jest.fn().mockResolvedValue('/path/to/model.gguf'),
-}));
+jest.mock('../../lifecycle/modelAssets', () => {
+  class RamError extends Error {
+    constructor() {
+      super('Insufficient RAM to load model');
+      this.name = 'RamError';
+    }
+  }
+  class NetworkDownloadError extends Error {
+    constructor(cause?: unknown) {
+      super('Model download failed');
+      this.name = 'NetworkDownloadError';
+      if (cause instanceof Error) {
+        this.stack = cause.stack;
+      }
+    }
+  }
+  return {
+    ensureModelOnDisk: jest.fn().mockResolvedValue('/path/to/model.gguf'),
+    RamError,
+    NetworkDownloadError,
+  };
+});
 
 const mockBertClassifier = {
   loadModel: jest.fn().mockResolvedValue(undefined),
@@ -60,7 +80,7 @@ describe('ModelLifecycleManager', () => {
     });
 
     it('should fall back to MockLlmService when real model fails to load', async () => {
-      mockLlmLoadModel.mockRejectedValue(new Error('Model download failed'));
+      mockLlmLoadModel.mockRejectedValue(new RamError());
 
       await manager.loadModel('llm');
 

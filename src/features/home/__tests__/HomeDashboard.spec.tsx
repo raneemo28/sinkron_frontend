@@ -43,18 +43,18 @@ jest.mock('../../../i18n', () => ({
 }));
 
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'ar' } }),
 }));
 
 describe('HomeDashboard', () => {
   it('should render without crashing', () => {
     const { getByText } = render(<HomeDashboard navigation={{ navigate: jest.fn() }} />);
-    expect(getByText('dashboard.dashboard')).toBeTruthy();
+    expect(getByText('العادات اليومية')).toBeTruthy();
   });
 
   it('should show empty state when no habits', () => {
     const { getByText } = render(<HomeDashboard navigation={{ navigate: jest.fn() }} />);
-    expect(getByText('dashboard.noHabitsToday')).toBeTruthy();
+    expect(getByText('لا توجد عادات حالياً. اضغط + لإضافة عادة جديدة.')).toBeTruthy();
   });
 });
 

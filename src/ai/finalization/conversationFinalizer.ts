@@ -62,7 +62,7 @@ export class ConversationFinalizer implements IConversationFinalizer {
       categoryId: categoryId!,
       title: parsed.habit_title,
       coreValue: parsed.core_value,
-      planType: (parsed.plan_type as "CONSISTENT" | "BUILD" | "CHALLENGE") || "CONSISTENT",
+      planType: (parsed.plan_type as 'CONSISTENT' | 'BUILD' | 'CHALLENGE') || 'CONSISTENT',
       intensity: hasCommitment ? (parsed.commitment_intensity ) : undefined,
       duration: hasCommitment ? (parsed.schedule?.duration_minutes ) : undefined,
       daysOfWeek: hasCommitment ? (parsed.schedule?.days_of_week || 'MON,TUE,WED,THU,FRI,SAT,SUN') : undefined,
@@ -71,6 +71,14 @@ export class ConversationFinalizer implements IConversationFinalizer {
   }
 
   private async finalizeReflectiveJournal(conversationId: string): Promise<void> {
+    const conversation = await db.query.localConversation.findFirst({
+      where: eq(localConversation.id, conversationId),
+    });
+    const serverId = conversation?.serverId;
+    if (!serverId) {
+      throw new Error('Conversation not yet synced to backend; cannot finalize');
+    }
+
     const messages = await db.query.localMessage.findMany({
       where: eq(localMessage.conversationId, conversationId),
       columns: { id: true },
@@ -82,7 +90,7 @@ export class ConversationFinalizer implements IConversationFinalizer {
       where: inArray(localEntryAnalysis.messageId, messageIds),
     });
     await conversationsApi.finalizeSession(
-      conversationId,
+      serverId,
       entries.map((e: any) => ({ moodRating: e.moodRating, toneTag: e.emotionDetected, cbtTechnique: e.cbtTechniqueSuggested }))
     );
   }

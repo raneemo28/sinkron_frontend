@@ -44,7 +44,7 @@ export default function ResetPasswordScreen({ route, navigation }: { route: Rese
     }
     setError(undefined);
     try {
-      await authApi.resetPassword({ token, password });
+      await authApi.resetPassword({ token, newPassword: password });
       Alert.alert(t('common.success'), t('auth.passwordResetSuccess'));
       navigation.navigate('Login');
     } catch (e) {

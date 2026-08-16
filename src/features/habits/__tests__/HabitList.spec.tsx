@@ -4,7 +4,7 @@ import HabitList from '../HabitList';
 
 jest.mock('../hooks/useHabits', () => ({
   useHabits: jest.fn(() => ({
-    habits: [{ id: '1', title: 'Test Habit', frequency: 'daily', planType: 'Consistent' }],
+    habits: [{ id: '1', title: 'Test Habit', frequency: 'daily', planType: 'Consistent', currentStreak: 0, scheduledTime: '09:00', duration: '15', categoryId: 'cat-1' }],
     loading: false,
     error: null,
     refetch: jest.fn(),
@@ -14,6 +14,15 @@ jest.mock('../hooks/useHabits', () => ({
 
 jest.mock('../../../sync/netListener', () => ({
   useNetListener: jest.fn(),
+}));
+
+jest.mock('../../../db/repositories/categoryRepository', () => ({
+  getCategories: jest.fn(() => Promise.resolve([])),
+}));
+
+jest.mock('../../../db/repositories/habitRepository', () => ({
+  getCompletionLogsForHabits: jest.fn(() => Promise.resolve({})),
+  archiveHabit: jest.fn(),
 }));
 
 jest.mock('../../../i18n', () => ({
@@ -30,7 +39,7 @@ jest.mock('../../../i18n', () => ({
 }));
 
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'ar' } }),
 }));
 
 describe('HabitList', () => {

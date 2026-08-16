@@ -1,7 +1,7 @@
 import api from './client';
 
 export const conversationsApi = {
-  startSession: (payload: { userId: string }) => api.post('/conversations/session', payload),
+  startSession: () => api.post('/conversations/session'),
   finalizeSession: (id: string, entries: [
   {
     moodRating: number,

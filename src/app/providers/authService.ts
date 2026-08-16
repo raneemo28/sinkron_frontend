@@ -2,14 +2,19 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { getLocales } from 'expo-localization';
 import { db } from '../../db/client';
-import { localSession, localUser, localCategory, localHabit, localCommitment, localCompletionLog, localStreak, localBadge, localUserBadge, localConversation, localMessage, localEntryAnalysis, syncQueue } from '../../db/schema';
-import { eq } from 'drizzle-orm';
+import { localSession, localUser, localCategory, localHabit, localCommitment, localCompletionLog, localStreak, globalStreak, localBadge, localUserBadge, localConversation, localMessage, localEntryAnalysis, syncQueue } from '../../db/schema';
+import { eq, and } from 'drizzle-orm';
 import { devicesApi } from '../../api/devices.api';
 import { usersApi } from '../../api/users.api';
 import { authApi } from '../../api/auth.api';
 import { syncBadgesFromBackend } from '../../db/repositories/badgeRepository';
+import { mapBackendCommitmentToLocal } from '../../sync/syncQueueHandlers';
 import { generateUuid } from '../../utils/uuid';
 import { clearAllLocalData as clearDb } from '../../db/utils/clearLocalData';
+import { categoriesApi } from '../../api/categories.api';
+import { habitsApi } from '../../api/habits.api';
+import { commitmentsApi } from '../../api/commitments.api';
+import { computeStreak } from '../../utils/streakCalculator';
 
 interface LoginResponse {
   accessToken: string;
@@ -50,6 +55,149 @@ export async function loadConsentStatus(): Promise<boolean> {
   return consent === 'true';
 }
 
+async function upsertCategory(data: { id: string; name: string; description?: string | null }) {
+  const existing = await db.query.localCategory.findFirst({ where: eq(localCategory.serverId, data.id) });
+  if (existing) {
+    await db.update(localCategory).set({ name: data.name, description: data.description ?? existing.description, isSynced: true }).where(eq(localCategory.id, existing.id));
+  } else {
+    await db.insert(localCategory).values({ id: generateUuid(), name: data.name, description: data.description ?? null, serverId: data.id, isSynced: true });
+  }
+}
+
+async function upsertHabit(data: {
+  id: string;
+  categoryId: string;
+  title: string;
+  coreValue?: string;
+  planType?: string;
+  intensity?: number;
+  duration?: string;
+  daysOfWeek?: string;
+  scheduledTime?: string;
+  isArchived?: boolean;
+}) {
+  const existing = await db.query.localHabit.findFirst({ where: eq(localHabit.serverId, data.id) });
+  const values = {
+    title: data.title,
+    categoryId: data.categoryId,
+    coreValue: data.coreValue ?? null,
+    planType: data.planType ?? 'CONSISTENT',
+    intensity: data.intensity ?? 1,
+    duration: data.duration ?? '60',
+    daysOfWeek: data.daysOfWeek ?? 'MON,TUE,WED,THU,FRI,SAT,SUN',
+    scheduledTime: data.scheduledTime ?? '09:00',
+    isArchived: data.isArchived ?? false,
+    isSynced: true,
+  };
+  if (existing) {
+    await db.update(localHabit).set(values).where(eq(localHabit.id, existing.id));
+  } else {
+    await db.insert(localHabit).values({ id: generateUuid(), ...values, isDeleted: false, createdAt: new Date() });
+  }
+}
+
+async function upsertCommitment(data: {
+  id: string;
+  habitId?: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  daysOfWeek: string;
+  intensity?: number;
+}) {
+  const existing = await db.query.localCommitment.findFirst({ where: eq(localCommitment.serverId, data.id) });
+  const values = {
+    habitId: data.habitId ?? null,
+    title: data.title,
+    startTime: data.startTime,
+    endTime: data.endTime,
+    daysOfWeek: data.daysOfWeek,
+    intensity: data.intensity ?? 1,
+    isSynced: true,
+  };
+  if (existing) {
+    await db.update(localCommitment).set(values).where(eq(localCommitment.id, existing.id));
+  } else {
+    await db.insert(localCommitment).values({ id: generateUuid(), ...values, createdAt: new Date() });
+  }
+}
+
+async function upsertCompletionLog(data: { id: string; habitId: string; date: string; completedAt: string }) {
+  const existing = await db.query.localCompletionLog.findFirst({
+    where: and(eq(localCompletionLog.habitId, data.habitId), eq(localCompletionLog.date, data.date)),
+  });
+  if (existing) {
+    await db.update(localCompletionLog).set({ completedAt: new Date(data.completedAt), isSynced: true }).where(eq(localCompletionLog.id, existing.id));
+  } else {
+    await db.insert(localCompletionLog).values({ id: generateUuid(), habitId: data.habitId, date: data.date, completedAt: new Date(data.completedAt), isSynced: true });
+  }
+}
+
+async function recalcAllStreaksFromCompletions(userId: string) {
+  await db.delete(localStreak);
+  await db.delete(globalStreak).where(eq(globalStreak.userId, userId));
+
+  const logs = await db.query.localCompletionLog.findMany();
+  const byHabit = new Map<string, { date: Date; habitId: string }[]>();
+  for (const log of logs) {
+    const arr = byHabit.get(log.habitId) ?? [];
+    arr.push({ date: new Date(log.date), habitId: log.habitId });
+    byHabit.set(log.habitId, arr);
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  for (const [habitId, dates] of byHabit) {
+    const sorted = dates.sort((a, b) => b.date.getTime() - a.date.getTime());
+    const computation = computeStreak(sorted.map((d) => d.date), today);
+    const currentStreak = computation ? computation.streakLength : 0;
+    const bestStreak = currentStreak;
+    const lastCompletedDate = computation ? computation.mostRecentDate.toISOString().split('T')[0] : null;
+    await db.insert(localStreak).values({ id: generateUuid(), habitId, currentStreak, bestStreak, lastCompletedDate });
+  }
+
+  const allDates = logs.map((l: any) => new Date(l.date));
+  const globalComputation = computeStreak(allDates, today);
+  const currentGlobal = globalComputation ? globalComputation.streakLength : 0;
+  const bestGlobal = currentGlobal;
+  const lastGlobal = globalComputation ? globalComputation.mostRecentDate.toISOString().split('T')[0] : null;
+  await db.insert(globalStreak).values({ id: generateUuid(), userId, currentStreak: currentGlobal, bestStreak: bestGlobal, lastCompletedDate: lastGlobal });
+}
+
+export async function pullUserDataFromBackend(userId: string): Promise<void> {
+  const [catsRes, habitsRes, commitsRes] = await Promise.all([
+    categoriesApi.list().catch(() => ({ data: [] })),
+    habitsApi.list().catch(() => ({ data: [] })),
+    commitmentsApi.list().catch(() => ({ data: [] })),
+  ]);
+
+  for (const cat of (catsRes.data ?? [])) {
+    await upsertCategory(cat);
+  }
+
+  for (const habit of (habitsRes.data ?? [])) {
+    await upsertHabit(habit);
+  }
+
+  for (const c of (commitsRes.data ?? [])) {
+    const localCommitment = mapBackendCommitmentToLocal(c);
+    if (localCommitment.title && localCommitment.startTime && localCommitment.endTime && localCommitment.daysOfWeek) {
+      await upsertCommitment(localCommitment as any);
+    }
+  }
+
+  const to = new Date().toISOString().split('T')[0];
+  const from = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const { data: completions } = await habitsApi.getCompletions(from, to).catch(() => ({ data: [] }));
+  for (const log of (completions ?? [])) {
+    await upsertCompletionLog(log);
+  }
+
+  await db.delete(syncQueue);
+  await recalcAllStreaksFromCompletions(userId);
+}
+
 export async function checkSession(): Promise<AuthState | null> {
   const session = await db.query.localSession.findFirst();
   if (!session?.accessToken) return null;
@@ -62,12 +210,15 @@ export async function checkSession(): Promise<AuthState | null> {
     const previousUserId = await SecureStore.getItemAsync('user_id');
     if (previousUserId && previousUserId !== userData.id) {
       await SecureStore.deleteItemAsync('consent_given');
+      await clearDb();
     }
     await SecureStore.setItemAsync('user_id', userData.id);
 
     await ensureLocalUser(userData.id, userData.email, userData.name);
 
-    return { user: { id: userData.id, email: userData.email, name: userData.name }, consentGiven: await loadConsentStatus() };
+    const state: AuthState = { user: { id: userData.id, email: userData.email, name: userData.name }, consentGiven: await loadConsentStatus() };
+    await pullUserDataFromBackend(userData.id);
+    return state;
   } catch {
     return null;
   }
@@ -97,6 +248,7 @@ export async function storeSession(data: LoginResponse): Promise<AuthState> {
 
     if (previousUserId && previousUserId !== userId) {
       await SecureStore.deleteItemAsync('consent_given');
+      await clearDb();
     }
     await SecureStore.setItemAsync('user_id', userId);
   }
@@ -105,6 +257,7 @@ export async function storeSession(data: LoginResponse): Promise<AuthState> {
   const user = userId ? { id: userId, email: data.user.email, name: data.user.name } : null;
 
   if (userId) {
+    await pullUserDataFromBackend(userId);
     syncBadgesFromBackend().catch((e) => {
       console.error('Background badge sync failed:', e);
     });

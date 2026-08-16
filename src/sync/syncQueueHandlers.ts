@@ -1,5 +1,5 @@
 import { db } from '../db/client';
-import { syncQueue as syncQueueTable, localCompletionLog, localHabit, localCategory, localCommitment, localConversation, localEntryAnalysis } from '../db/schema';
+import { syncQueue as syncQueueTable, localCompletionLog, localHabit, localCategory, localCommitment, localConversation } from '../db/schema';
 import { eq, sql } from 'drizzle-orm';
 import api from '../api/client';
 import { commitmentsApi } from '../api/commitments.api';
@@ -59,7 +59,7 @@ class CompletionLogStrategy implements SyncStrategy {
   async checkDuplicate(item: SyncQueueItem): Promise<boolean> {
     if (item.action !== 'create') return false;
     const payload = parsePayload(item.payload);
-    const serverId = payload?.serverId as string | undefined;
+    const serverId = (payload?.serverId ?? undefined) as string | undefined;
     if (!serverId) return false;
     const existing = await db.query.localCompletionLog.findFirst({ where: (t: any) => eq(t.id, item.entityId) });
     return !!existing;
@@ -88,7 +88,7 @@ class HabitStrategy implements SyncStrategy {
   async checkDuplicate(item: SyncQueueItem): Promise<boolean> {
     if (item.action !== 'create') return false;
     const payload = parsePayload(item.payload);
-    const serverId = payload?.serverId as string | undefined;
+    const serverId = (payload?.serverId ?? undefined) as string | undefined;
     if (!serverId) return false;
     const existing = await db.query.localHabit.findFirst({ where: (t: any) => eq(t.serverId, serverId) });
     return !!existing;
@@ -101,7 +101,12 @@ class CategoryStrategy implements SyncStrategy {
   private handlers: Record<string, (payload: unknown, entityId: string) => Promise<AxiosResponse>> = {
     create: (payload) => api.post('/categories', payload as CategorySyncPayload),
     update: (payload, entityId) => api.patch(`/categories/${entityId}`, payload as CategorySyncPayload),
-    delete: (_payload, entityId) => api.delete(`/categories/${entityId}`),
+    delete: (_payload, _entityId) => {
+      const payload = parsePayload(_payload as string);
+      const serverId = (payload?.serverId ?? undefined) as string | undefined;
+      if (!serverId) return Promise.resolve({ status: 400, data: {} } as AxiosResponse);
+      return api.delete(`/categories/${serverId}`);
+    },
   };
 
   async handle(item: SyncQueueItem) {
@@ -117,7 +122,7 @@ class CategoryStrategy implements SyncStrategy {
   async checkDuplicate(item: SyncQueueItem): Promise<boolean> {
     if (item.action !== 'create') return false;
     const payload = parsePayload(item.payload);
-    const serverId = payload?.serverId as string | undefined;
+    const serverId = (payload?.serverId ?? undefined) as string | undefined;
     if (!serverId) return false;
     const existing = await db.query.localCategory.findFirst({ where: (t: any) => eq(t.serverId, serverId) });
     return !!existing;
@@ -158,7 +163,7 @@ class CommitmentStrategy implements SyncStrategy {
   async checkDuplicate(item: SyncQueueItem): Promise<boolean> {
     if (item.action !== 'create') return false;
     const payload = parsePayload(item.payload);
-    const serverId = payload?.serverId as string | undefined;
+    const serverId = (payload?.serverId ?? undefined) as string | undefined;
     if (!serverId) return false;
     const existing = await db.query.localCommitment.findFirst({ where: (t: any) => eq(t.serverId, serverId) });
     return !!existing;
@@ -169,27 +174,15 @@ class ConversationStrategy implements SyncStrategy {
   entityType = 'local_conversation';
 
   async handle(item: SyncQueueItem) {
-    return api.post('/conversations/session', parsePayload(item.payload));
+    const response = await api.post('/conversations/session', parsePayload(item.payload));
+    if (response?.status < 300 && response.data?.id) {
+      await db.update(localConversation).set({ serverId: response.data.id }).where(eq(localConversation.id, item.entityId));
+    }
+    return response;
   }
 
   getTable() {
     return localConversation;
-  }
-
-  async checkDuplicate(item: SyncQueueItem): Promise<boolean> {
-    return false;
-  }
-}
-
-class EntryAnalysisStrategy implements SyncStrategy {
-  entityType = 'local_entry_analysis';
-
-  async handle(item: SyncQueueItem) {
-    return api.post('/entry-analysis', parsePayload(item.payload));
-  }
-
-  getTable() {
-    return localEntryAnalysis;
   }
 
   async checkDuplicate(item: SyncQueueItem): Promise<boolean> {
@@ -203,7 +196,6 @@ const strategies = new Map<string, SyncStrategy>([
   ['local_category', new CategoryStrategy()],
   ['local_commitment', new CommitmentStrategy()],
   ['local_conversation', new ConversationStrategy()],
-  ['local_entry_analysis', new EntryAnalysisStrategy()],
 ]);
 
 export function registerSyncStrategy(strategy: SyncStrategy) {

@@ -13,7 +13,7 @@ export interface TokenizerConfig {
 
 export class BertTokenizer {
   private vocab: Map<string, number> = new Map();
-  private config: TokenizerConfig;
+  private config: TokenizerConfig = {} as TokenizerConfig;
   private loaded = false;
 
   async load(vocabAsset: any, config: TokenizerConfig): Promise<void> {

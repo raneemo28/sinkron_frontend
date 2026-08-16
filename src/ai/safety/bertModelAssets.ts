@@ -33,7 +33,7 @@ async function writeBlobToFile(blob: Blob, destPath: string): Promise<void> {
   });
 }
 
-async function downloadBertWithRetry(fetchFn: () => Promise<any>, destPath: string, retries = 2): Promise<void> {
+async function downloadBertWithRetry(fetchFn: () => Promise<any>, destPath: string, retries = 0): Promise<void> {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       console.log(`[BertAssets] Download attempt ${attempt + 1} of ${retries + 1}`);

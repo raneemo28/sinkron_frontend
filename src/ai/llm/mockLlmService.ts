@@ -93,7 +93,7 @@ function generateFallbackReply(
     if (text.includes('جيد') || text.includes('رائع') || text.includes('ممتاز')) {
       return 'يسعدني سماع ذلك! أخبرني المزيد عن يومك.';
     }
-    if (text.includes('سيء') || text.includes('حزين') || text.includes('تعبان') || text.includes('صعب')) {
+    if (text.includes('سيء') || text.includes('حزين') || text.includes('حزن') || text.includes('تعبان') || text.includes('صعب')) {
       return 'أنا آسف لأنك تمر بوقت صعب. أنا هنا للاستماع — أخبرني بالمزيد إن شئت.';
     }
     if (text.includes('قلق') || text.includes('خائف') || text.includes('توتر')) {

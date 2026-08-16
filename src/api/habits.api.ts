@@ -2,7 +2,6 @@ import api from './client';
 
 export const habitsApi = {
   list: () => api.get('/habits'),
-  get: (id: string) => api.get(`/habits/${id}`),
   create: (payload: {
   categoryId: string,
   title: string,
@@ -22,7 +21,7 @@ export const habitsApi = {
   archive: (id: string) => api.patch(`/habits/${id}/archive`),
   unarchive: (id: string) => api.post(`/habits/${id}/unarchive`),
   delete: (id: string) => api.delete(`/habits/${id}`),
-  complete: (id: string, payload: { date: string }) => api.post(`/habits/${id}/complete`, payload),
+  complete: (id: string) => api.post(`/habits/${id}/complete`),
   sync: (payload: {
   completions: [
     {

@@ -55,3 +55,28 @@ export async function updateCommitment(id: string, data: { title?: string; start
   const updated = await db.query.localCommitment.findFirst({ where: eq(localCommitment.id, id) });
   return updated ?? getCommitments();
 }
+export async function upsertCommitmentFromBackend(data: {
+  id: string;
+  habitId?: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  daysOfWeek: string;
+  intensity?: number;
+}) {
+  const existing = await db.query.localCommitment.findFirst({ where: eq(localCommitment.serverId, data.id) });
+  const values = {
+    habitId: data.habitId ?? null,
+    title: data.title,
+    startTime: data.startTime,
+    endTime: data.endTime,
+    daysOfWeek: data.daysOfWeek,
+    intensity: data.intensity ?? 1,
+    isSynced: true,
+  };
+  if (existing) {
+    await db.update(localCommitment).set(values).where(eq(localCommitment.id, existing.id));
+  } else {
+    await db.insert(localCommitment).values({ id: createId(), ...values, createdAt: new Date() });
+  }
+}

@@ -13,6 +13,7 @@ import { buildSocraticPrompt } from './prompts/socraticPrompt';
 import { CbtTechniqueDetector } from './utils/cbtTechniqueDetector';
 import { IConversationFinalizer, ConversationFinalizer } from './finalization/conversationFinalizer';
 import { eq } from 'drizzle-orm';
+import i18n from '../i18n';
 
 export interface OrchestratorResult {
   risk: boolean;
@@ -178,10 +179,11 @@ export class Orchestrator {
         userTurn: text,
       });
     } catch (e) {
+      console.error('LLM completion failed:', e);
       return {
         risk: false,
         source: 'none',
-        reply: "I'm having trouble responding right now. Please try again in a moment.",
+        reply: i18n.t('journal.aiError', "I'm having trouble responding right now. Please try again in a moment."),
         moodPoint: classification.score,
         toneTag: classification.label,
       };
@@ -213,7 +215,7 @@ export class Orchestrator {
             return {
               risk: false,
               source: 'none',
-              reply: "I'm having trouble rephrasing that. Let's try a different angle—could you tell me more?",
+              reply: i18n.t('journal.aiRephraseError', "I'm having trouble rephrasing that. Let's try a different angle—could you tell me more?"),
               moodPoint: classification.score,
               toneTag: classification.label,
             };
@@ -262,7 +264,7 @@ async function addMessage(conversationId: string, role: 'user' | 'assistant', co
 async function saveEntryAnalysis(messageId: string, moodRating: number, emotionDetected: string, cbtTechniqueSuggested?: string) {
   const id = createId();
   await db.insert(localEntryAnalysis).values({ id, messageId, moodRating, emotionDetected, cbtTechniqueSuggested, isSynced: false });
-  await db.insert(syncQueue).values({ id: createId(), entityType: 'local_entry_analysis', entityId: id, action: 'create' });
+  // Removed dead syncQueue insert: entry analysis is finalized via conversationsApi
   return { id, messageId, moodRating, emotionDetected, cbtTechniqueSuggested };
 }
 

@@ -7,6 +7,7 @@ jest.mock('../client', () => ({
       localHabit: { findMany: jest.fn(), findFirst: jest.fn() },
       localCompletionLog: { findMany: jest.fn() },
       localStreak: { findFirst: jest.fn() },
+      localSession: { findFirst: jest.fn() },
     },
     insert: jest.fn(() => ({ values: jest.fn() })),
     update: jest.fn(() => ({ set: jest.fn(() => ({ where: jest.fn() })) })),
@@ -90,6 +91,7 @@ describe('habitRepository', () => {
     it('should insert a completion log and enqueue sync', async () => {
       (db.query.localCompletionLog.findMany as jest.Mock).mockResolvedValue([]);
       (db.query.localStreak.findFirst as jest.Mock).mockResolvedValue(null);
+      (db.query.localSession.findFirst as jest.Mock).mockResolvedValue(null);
       const result = await completeHabit('h1', '2026-08-06');
       expect(result.id).toBe('test-id');
       expect(db.insert).toHaveBeenCalled();

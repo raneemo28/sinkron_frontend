@@ -1,8 +1,6 @@
 import { LlmService } from '../llmService';
 
-jest.mock('llama.rn', () => ({
-  initLlama: jest.fn(),
-}));
+jest.mock('llama.rn', () => jest.fn());
 
 jest.mock('../../lifecycle/modelAssets', () => ({
   ensureModelOnDisk: jest.fn().mockResolvedValue('/path/to/model.gguf'),
@@ -13,7 +11,7 @@ describe('LlmService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    const { initLlama } = require('llama.rn');
+    const initLlama = require('llama.rn');
     initLlama.mockResolvedValue({ completion: jest.fn(), release: jest.fn() });
     service = new LlmService();
   });
@@ -27,7 +25,7 @@ describe('LlmService', () => {
   describe('loadModel', () => {
     it('should load the model and set context', async () => {
       const mockContext = { completion: jest.fn(), release: jest.fn() };
-      const { initLlama } = require('llama.rn');
+      const initLlama = require('llama.rn');
       initLlama.mockResolvedValue(mockContext);
 
       await service.loadModel();
@@ -45,7 +43,7 @@ describe('LlmService', () => {
 
     it('should not reload if already loaded', async () => {
       const mockContext = { completion: jest.fn(), release: jest.fn() };
-      const { initLlama } = require('llama.rn');
+      const initLlama = require('llama.rn');
       initLlama.mockResolvedValue(mockContext);
 
       await service.loadModel();
@@ -56,7 +54,7 @@ describe('LlmService', () => {
 
     it('should return the same promise if loading is in flight', async () => {
       const mockContext = { completion: jest.fn(), release: jest.fn() };
-      const { initLlama } = require('llama.rn');
+      const initLlama = require('llama.rn');
       initLlama.mockResolvedValue(mockContext);
 
       const p1 = service.loadModel();
@@ -70,7 +68,7 @@ describe('LlmService', () => {
   describe('unloadModel', () => {
     it('should release context and set to null', async () => {
       const mockContext = { completion: jest.fn(), release: jest.fn() };
-      const { initLlama } = require('llama.rn');
+      const initLlama = require('llama.rn');
       initLlama.mockResolvedValue(mockContext);
 
       await service.loadModel();
@@ -94,7 +92,7 @@ describe('LlmService', () => {
 
     it('should return a response with reply, tokensGenerated, and latencyMs', async () => {
       const mockContext = { completion: jest.fn().mockResolvedValue({ text: 'Hello!', tokens_predicted: 5 }) };
-      const { initLlama } = require('llama.rn');
+      const initLlama = require('llama.rn');
       initLlama.mockResolvedValue(mockContext);
 
       await service.loadModel();
@@ -111,7 +109,7 @@ describe('LlmService', () => {
 
     it('should estimate tokens from word count when tokens_predicted is not available', async () => {
       const mockContext = { completion: jest.fn().mockResolvedValue({ text: 'Hello world test' }) };
-      const { initLlama } = require('llama.rn');
+      const initLlama = require('llama.rn');
       initLlama.mockResolvedValue(mockContext);
 
       await service.loadModel();
@@ -126,7 +124,7 @@ describe('LlmService', () => {
 
     it('should include system, history, and user messages in the completion call', async () => {
       const mockContext = { completion: jest.fn().mockResolvedValue({ text: 'Hi' }) };
-      const { initLlama } = require('llama.rn');
+      const initLlama = require('llama.rn');
       initLlama.mockResolvedValue(mockContext);
 
       await service.loadModel();

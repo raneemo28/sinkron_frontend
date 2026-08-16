@@ -197,10 +197,24 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
           await lifecycle.loadMockForConversation(i18n.language as 'en' | 'ar');
         } else {
           console.log('[ConversationStore] Loading models in foreground...');
-          await Promise.race([
-            lifecycle.loadForConversation(i18n.language as 'en' | 'ar'),
-            new Promise((resolve) => setTimeout(resolve, 30000)),
-          ]);
+          try {
+            await Promise.race([
+              lifecycle.loadForConversation(i18n.language as 'en' | 'ar'),
+              new Promise((resolve) => setTimeout(resolve, 30000)),
+            ]);
+          } catch (e) {
+            console.error('[ConversationStore] Foreground model loading failed:', e);
+            if (lifecycle.getLlmFallbackUsed() && !get().modelLoadErrorShown) {
+              const reason = lifecycle.getLlmFallbackReason() || 'other';
+              set({
+                modelLoadError: reason,
+                modelLoadErrorShown: true,
+              });
+            }
+            if (!lifecycle.isModelLoaded('classifier') || !lifecycle.isModelLoaded('llm')) {
+              await lifecycle.loadMockForConversation(i18n.language as 'en' | 'ar');
+            }
+          }
         }
         console.log('[ConversationStore] Model loading race completed');
       }

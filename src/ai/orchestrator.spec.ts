@@ -32,6 +32,14 @@ jest.mock('../api/habits.api');
 jest.mock('../api/conversations.api');
 jest.mock('../api/categories.api');
 jest.mock('./utils/performance');
+jest.mock('../i18n', () => ({
+  __esModule: true,
+  default: {
+    language: 'en',
+    t: (_key: string, fallback?: string) => fallback ?? _key,
+  },
+}));
+
 jest.mock('../config', () => ({
   API_BASE_URL: 'http://localhost:5000',
 }));

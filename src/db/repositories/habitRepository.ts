@@ -1,8 +1,9 @@
 import { db } from '../client';
 import { localCompletionLog, localHabit, localStreak, globalStreak, localSession, syncQueue } from '../schema';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, inArray, sql, and } from 'drizzle-orm';
 import { createId } from '../utils/id';
 import { computeStreak } from '../../utils/streakCalculator';
+import { generateUuid } from '../../utils/uuid';
 import { cancelDaily6PmReminder } from '../../notifications';
 
 export async function createHabit(data: { title: string; frequency: string; planType: string; categoryId?: string; coreValue?: string }) {
@@ -136,4 +137,79 @@ async function recalcGlobalStreak(userId: string) {
   } else {
     await db.insert(globalStreak).values({ id: createId(), userId, currentStreak, bestStreak, lastCompletedDate });
   }
+}
+
+export async function upsertHabitFromBackend(data: {
+  id: string;
+  categoryId: string;
+  title: string;
+  coreValue?: string;
+  planType?: string;
+  intensity?: number;
+  duration?: string;
+  daysOfWeek?: string;
+  scheduledTime?: string;
+  isArchived?: boolean;
+}) {
+  const existing = await db.query.localHabit.findFirst({ where: eq(localHabit.serverId, data.id) });
+  const values = {
+    title: data.title,
+    categoryId: data.categoryId,
+    coreValue: data.coreValue ?? null,
+    planType: data.planType ?? 'CONSISTENT',
+    intensity: data.intensity ?? 1,
+    duration: data.duration ?? '60',
+    daysOfWeek: data.daysOfWeek ?? 'MON,TUE,WED,THU,FRI,SAT,SUN',
+    scheduledTime: data.scheduledTime ?? '09:00',
+    isArchived: data.isArchived ?? false,
+    isSynced: true,
+  };
+  if (existing) {
+    await db.update(localHabit).set(values).where(eq(localHabit.id, existing.id));
+  } else {
+    await db.insert(localHabit).values({ id: createId(), ...values, isDeleted: false, createdAt: new Date() });
+  }
+}
+
+export async function upsertCompletionLogFromBackend(data: { id: string; habitId: string; date: string; completedAt: string }) {
+  const existing = await db.query.localCompletionLog.findFirst({
+    where: and(eq(localCompletionLog.habitId, data.habitId), eq(localCompletionLog.date, data.date)),
+  });
+  if (existing) {
+    await db.update(localCompletionLog).set({ completedAt: new Date(data.completedAt), isSynced: true }).where(eq(localCompletionLog.id, existing.id));
+  } else {
+    await db.insert(localCompletionLog).values({ id: createId(), habitId: data.habitId, date: data.date, completedAt: new Date(data.completedAt), isSynced: true });
+  }
+}
+
+export async function recalcAllStreaksFromCompletions(userId: string) {
+  await db.delete(localStreak);
+  await db.delete(globalStreak).where(eq(globalStreak.userId, userId));
+
+  const logs = await db.query.localCompletionLog.findMany();
+  const byHabit = new Map<string, { date: Date; habitId: string }[]>();
+  for (const log of logs) {
+    const arr = byHabit.get(log.habitId) ?? [];
+    arr.push({ date: new Date(log.date), habitId: log.habitId });
+    byHabit.set(log.habitId, arr);
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  for (const [habitId, dates] of byHabit) {
+    const sorted = dates.sort((a, b) => b.date.getTime() - a.date.getTime());
+    const computation = computeStreak(sorted.map((d) => d.date), today);
+    const currentStreak = computation ? computation.streakLength : 0;
+    const bestStreak = currentStreak;
+    const lastCompletedDate = computation ? computation.mostRecentDate.toISOString().split('T')[0] : null;
+    await db.insert(localStreak).values({ id: createId(), habitId, currentStreak, bestStreak, lastCompletedDate });
+  }
+
+  const allDates = logs.map((l: any) => new Date(l.date));
+  const globalComputation = computeStreak(allDates, today);
+  const currentGlobal = globalComputation ? globalComputation.streakLength : 0;
+  const bestGlobal = currentGlobal;
+  const lastGlobal = globalComputation ? globalComputation.mostRecentDate.toISOString().split('T')[0] : null;
+  await db.insert(globalStreak).values({ id: generateUuid(), userId, currentStreak: currentGlobal, bestStreak: bestGlobal, lastCompletedDate: lastGlobal });
 }
