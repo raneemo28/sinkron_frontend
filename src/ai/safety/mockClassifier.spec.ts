@@ -74,4 +74,24 @@ describe('ClassifierService', () => {
       await expect(unloaded.classify('test')).rejects.toThrow('Classifier model not loaded');
     });
   });
+
+  describe('isLoaded', () => {
+    it('should return false before loading', () => {
+      const classifier = new ClassifierService();
+      expect(classifier.isLoaded()).toBe(false);
+    });
+
+    it('should return true after loading', async () => {
+      const classifier = new ClassifierService();
+      await classifier.loadModel();
+      expect(classifier.isLoaded()).toBe(true);
+    });
+
+    it('should return false after unloading', async () => {
+      const classifier = new ClassifierService();
+      await classifier.loadModel();
+      await classifier.unloadModel();
+      expect(classifier.isLoaded()).toBe(false);
+    });
+  });
 });

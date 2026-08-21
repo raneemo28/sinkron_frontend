@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Alert, TouchableOpacity, ScrollView } from 'react-native';
-import { z } from 'zod';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { colors, spacing, typography, radii } from '../../design-system/tokens';
 import { useTranslation } from 'react-i18next';
 import { extractErrorMessage, translateNetworkError } from '../../utils/errorMessages';
+import { validateLogin } from '../../utils/validation';
 import { Screen, AppNavbar, AppField } from '../../design-system/components';
 import { RootStackParamList } from '../../navigation/RootStackParamList';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -19,12 +19,7 @@ export default function LoginScreen({ navigation }: { navigation: LoginScreenNav
   const { t, i18n } = useTranslation();
 
   const handleLogin = async () => {
-    const schema = z.object({
-      email: z.string().email(t('auth.invalidEmail')),
-      password: z.string().min(1, t('auth.invalidPassword')),
-    });
-
-    const result = schema.safeParse({ email, password });
+    const result = validateLogin({ email, password });
     if (!result.success) {
       const fieldErrors: typeof errors = {};
       for (const issue of result.error.issues) {

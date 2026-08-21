@@ -6,10 +6,51 @@ import { computeStreak } from '../../utils/streakCalculator';
 import { generateUuid } from '../../utils/uuid';
 import { cancelDaily6PmReminder } from '../../notifications';
 
-export async function createHabit(data: { title: string; frequency: string; planType: string; categoryId?: string; coreValue?: string }) {
-  const habit = { id: createId(), ...data, isDeleted: false, isSynced: false, createdAt: new Date() };
+export async function createHabit(data: {
+  title: string;
+  frequency?: string;
+  planType: string;
+  categoryId?: string;
+  coreValue?: string;
+  scheduledTime?: string;
+  duration?: string;
+  intensity?: number;
+  daysOfWeek?: string;
+}) {
+  const habit = {
+    id: createId(),
+    title: data.title,
+    frequency: data.frequency ?? 'daily',
+    planType: data.planType,
+    categoryId: data.categoryId,
+    coreValue: data.coreValue,
+    scheduledTime: data.scheduledTime,
+    duration: data.duration,
+    isArchived: false,
+    isDeleted: false,
+    isSynced: false,
+    createdAt: new Date(),
+  };
   await db.insert(localHabit).values(habit);
-  await db.insert(syncQueue).values({ id: createId(), entityType: 'local_habit', entityId: habit.id, action: 'create' });
+
+  const apiPayload: Record<string, any> = {
+    categoryId: data.categoryId,
+    title: data.title,
+    coreValue: data.coreValue,
+    planType: data.planType,
+    scheduledTime: data.scheduledTime,
+    duration: data.duration ? Number(data.duration) : undefined,
+    intensity: data.intensity,
+    daysOfWeek: data.daysOfWeek,
+  };
+
+  await db.insert(syncQueue).values({
+    id: createId(),
+    entityType: 'local_habit',
+    entityId: habit.id,
+    action: 'create',
+    payload: JSON.stringify(apiPayload),
+  });
   return habit;
 }
 

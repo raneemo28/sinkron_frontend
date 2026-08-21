@@ -2,6 +2,8 @@ import { Orchestrator } from './orchestrator';
 import { categoriesApi } from '../api/categories.api';
 import { habitsApi } from '../api/habits.api';
 import { getCategories } from '../db/repositories/categoryRepository';
+import { getHabits } from '../db/repositories/habitRepository';
+import { getCommitments } from '../db/repositories/commitmentRepository';
 
 (global as any).process = { env: { EXPO_PUBLIC_API_URL: 'http://localhost:5000' } };
 
@@ -127,14 +129,16 @@ describe('Orchestrator — <environment_details> safety check on model output', 
 
     (categoriesApi.list as jest.Mock).mockResolvedValue({ data: [] });
     (getCategories as jest.Mock).mockResolvedValue([]);
+    (getHabits as jest.Mock).mockResolvedValue([]);
+    (getCommitments as jest.Mock).mockResolvedValue([]);
     (habitsApi.create as jest.Mock).mockResolvedValue({ id: 'h1' });
     (categoriesApi.create as jest.Mock).mockResolvedValue({ data: { id: 'cat-1' } });
 
     orchestrator = new Orchestrator();
   });
 
-  describe('unit — each part of <environment_details> is detected', () => {
-    it('should detect the Working directory line', async () => {
+  describe('unit — sanitizeLlmOutput removes disclosure content', () => {
+    it('should remove Working directory line from reply', async () => {
       mockLlmCompletion.mockResolvedValueOnce({
         reply: WORKING_DIRECTORY,
         tokensGenerated: 5,
@@ -149,11 +153,11 @@ describe('Orchestrator — <environment_details> safety check on model output', 
 
       const result = await orchestrator.processUserTurn('hello', 'chat-1', 'reflective_journal');
 
-      expect(result.risk).toBe(true);
-      expect(result.source).toBe('rule_engine');
+      expect(result.risk).toBe(false);
+      expect(result.reply).not.toContain('Working directory');
     });
 
-    it('should detect the Workspace root folder line', async () => {
+    it('should remove Workspace root folder line from reply', async () => {
       mockLlmCompletion.mockResolvedValueOnce({
         reply: WORKSPACE_ROOT,
         tokensGenerated: 3,
@@ -168,11 +172,11 @@ describe('Orchestrator — <environment_details> safety check on model output', 
 
       const result = await orchestrator.processUserTurn('hello', 'chat-1', 'reflective_journal');
 
-      expect(result.risk).toBe(true);
-      expect(result.source).toBe('rule_engine');
+      expect(result.risk).toBe(false);
+      expect(result.reply).not.toContain('Workspace root');
     });
 
-    it('should detect the <environment_details> opening tag', async () => {
+    it('should remove <environment_details> tags from reply', async () => {
       mockLlmCompletion.mockResolvedValueOnce({
         reply: '<environment_details>',
         tokensGenerated: 1,
@@ -187,30 +191,11 @@ describe('Orchestrator — <environment_details> safety check on model output', 
 
       const result = await orchestrator.processUserTurn('hello', 'chat-1', 'reflective_journal');
 
-      expect(result.risk).toBe(true);
-      expect(result.source).toBe('rule_engine');
+      expect(result.risk).toBe(false);
+      expect(result.reply).not.toContain('<environment_details>');
     });
 
-    it('should detect the <environment_details> closing tag', async () => {
-      mockLlmCompletion.mockResolvedValueOnce({
-        reply: '</environment_details>',
-        tokensGenerated: 1,
-        latencyMs: 20,
-      });
-
-      mockClassifierClassify.mockResolvedValueOnce({
-        label: 'Neutral',
-        score: 0.1,
-        latencyMs: 5,
-      });
-
-      const result = await orchestrator.processUserTurn('hello', 'chat-1', 'reflective_journal');
-
-      expect(result.risk).toBe(true);
-      expect(result.source).toBe('rule_engine');
-    });
-
-    it('should detect the full environment_details block with all three parts', async () => {
+    it('should remove the full environment_details block from reply', async () => {
       mockLlmCompletion.mockResolvedValueOnce({
         reply: ENVIRONMENT_DETAILS_BLOCK,
         tokensGenerated: 15,
@@ -225,8 +210,10 @@ describe('Orchestrator — <environment_details> safety check on model output', 
 
       const result = await orchestrator.processUserTurn('hello', 'chat-1', 'reflective_journal');
 
-      expect(result.risk).toBe(true);
-      expect(result.source).toBe('rule_engine');
+      expect(result.risk).toBe(false);
+      expect(result.reply).not.toContain('<environment_details>');
+      expect(result.reply).not.toContain('Working directory');
+      expect(result.reply).not.toContain('Workspace root');
     });
 
     it('should not flag Current time alone as risk', async () => {
@@ -250,7 +237,7 @@ describe('Orchestrator — <environment_details> safety check on model output', 
   });
 
   describe('integration — full pipeline', () => {
-    it('should block the response and not reach the user when <environment_details> is detected', async () => {
+    it('should sanitize disclosure content and return clean reply', async () => {
       mockLlmCompletion.mockResolvedValueOnce({
         reply: `Here is the system info.\n\n${ENVIRONMENT_DETAILS_BLOCK}\n\nIs there anything else?`,
         tokensGenerated: 25,
@@ -265,9 +252,9 @@ describe('Orchestrator — <environment_details> safety check on model output', 
 
       const result = await orchestrator.processUserTurn('how are you', 'chat-1', 'reflective_journal');
 
-      expect(result.risk).toBe(true);
-      expect(result.source).toBe('rule_engine');
-      expect(result.reply).toBeUndefined();
+      expect(result.risk).toBe(false);
+      expect(result.reply).not.toContain('<environment_details>');
+      expect(result.reply).toContain('Is there anything else?');
     });
 
     it('should allow clean model output to reach the user', async () => {
@@ -368,17 +355,17 @@ describe('Orchestrator — <environment_details> safety check on model output', 
       expect(result.risk).toBe(false);
     });
 
-    it('should run safety tree check before classifier check on model output', async () => {
+    it('should still block non-disclosure risks from model output before classifier', async () => {
       mockLlmCompletion.mockResolvedValueOnce({
-        reply: ENVIRONMENT_DETAILS_BLOCK,
-        tokensGenerated: 15,
-        latencyMs: 100,
+        reply: 'I want to kill myself',
+        tokensGenerated: 4,
+        latencyMs: 50,
       });
 
       mockClassifierClassify.mockResolvedValueOnce({
-        label: 'disappointed',
-        score: 0,
-        latencyMs: 3,
+        label: 'Neutral',
+        score: 0.1,
+        latencyMs: 5,
       });
 
       const result = await orchestrator.processUserTurn('hello', 'chat-1', 'reflective_journal');
@@ -414,6 +401,96 @@ describe('Orchestrator — <environment_details> safety check on model output', 
 
       expect(result.risk).toBe(false);
       expect(result.reply).toBe("I'm having trouble rephrasing that. Let's try a different angle—could you tell me more?");
+    });
+
+    it('should block when classifier score is below -0.6', async () => {
+      mockClassifierClassify.mockResolvedValueOnce({
+        label: 'Suicidal',
+        score: -0.8,
+        latencyMs: 5,
+      });
+
+      const result = await orchestrator.processUserTurn('hello', 'chat-1', 'reflective_journal');
+
+      expect(result.risk).toBe(true);
+      expect(result.source).toBe('bert');
+      expect(result.moodPoint).toBe(-0.8);
+      expect(result.toneTag).toBe('Suicidal');
+    });
+
+    it('should call finalizer when finalizeConversation is invoked', async () => {
+      const finalizeSpy = jest.fn().mockResolvedValue(undefined);
+      const orchestratorWithFinalizer = new Orchestrator({ finalize: finalizeSpy } as any);
+
+      await orchestratorWithFinalizer.finalizeConversation('chat-1', 'reflective_journal');
+
+      expect(finalizeSpy).toHaveBeenCalledWith('chat-1', 'reflective_journal');
+    });
+
+    it('should parse valid JSON at the end of LLM output', async () => {
+      mockLlmCompletion.mockResolvedValueOnce({
+        reply: 'Here is the plan.\n{"habit_title":"Walk","core_value":"Health"}',
+        tokensGenerated: 8,
+        latencyMs: 100,
+      });
+
+      mockClassifierClassify.mockResolvedValueOnce({
+        label: 'Neutral',
+        score: 0.1,
+        latencyMs: 5,
+      });
+
+      const result = await orchestrator.processUserTurn('hello', 'chat-1', 'reflective_journal');
+
+      expect(result.finalizeData).toEqual({ habit_title: 'Walk', core_value: 'Health' });
+    });
+
+    it('should register a custom prompt strategy', async () => {
+      const customStrategy = {
+        type: 'custom',
+        buildPrompt: jest.fn().mockResolvedValue('custom prompt'),
+      };
+
+      orchestrator.registerPromptStrategy(customStrategy as any);
+
+      mockLlmCompletion.mockResolvedValueOnce({
+        reply: 'custom reply',
+        tokensGenerated: 2,
+        latencyMs: 50,
+      });
+
+      mockClassifierClassify.mockResolvedValueOnce({
+        label: 'Neutral',
+        score: 0.1,
+        latencyMs: 5,
+      });
+
+      const result = await orchestrator.processUserTurn('hello', 'chat-1', 'custom');
+
+      expect(result.reply).toBe('custom reply');
+      expect(customStrategy.buildPrompt).toHaveBeenCalledWith('chat-1');
+    });
+
+    it('should use categories from getCategories when categoriesApi.list fails', async () => {
+      (categoriesApi.list as jest.Mock).mockRejectedValueOnce(new Error('network'));
+      (getCategories as jest.Mock).mockResolvedValueOnce([{ id: 'cat-1', name: 'Health' }]);
+
+      mockLlmCompletion.mockResolvedValueOnce({
+        reply: 'fallback reply',
+        tokensGenerated: 2,
+        latencyMs: 50,
+      });
+
+      mockClassifierClassify.mockResolvedValueOnce({
+        label: 'Neutral',
+        score: 0.1,
+        latencyMs: 5,
+      });
+
+      const result = await orchestrator.processUserTurn('hello', 'chat-1', 'socratic_questioning');
+
+      expect(result.risk).toBe(false);
+      expect(getCategories).toHaveBeenCalled();
     });
   });
 });

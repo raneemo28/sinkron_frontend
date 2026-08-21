@@ -205,4 +205,170 @@ describe('ModelLifecycleManager', () => {
       expect(manager.getLoadedModels()).toContain('llm');
     });
   });
+
+  describe('setLanguage', () => {
+    it('should update current language', () => {
+      manager.setLanguage('ar');
+      expect(manager.getLlmFallbackReason()).toBeNull();
+    });
+  });
+
+  describe('loadModel — LLM fallback reasons', () => {
+    it('should set fallback reason to ram when RamError is thrown', async () => {
+      mockLlmLoadModel.mockRejectedValue(new RamError());
+
+      await manager.loadModel('llm');
+
+      expect(manager.getLlmFallbackUsed()).toBe(true);
+      expect(manager.getLlmFallbackReason()).toBe('ram');
+    });
+
+    it('should set fallback reason to network when NetworkDownloadError is thrown', async () => {
+      mockLlmLoadModel.mockRejectedValue(new NetworkDownloadError(new Error('network')));
+
+      await manager.loadModel('llm');
+
+      expect(manager.getLlmFallbackUsed()).toBe(true);
+      expect(manager.getLlmFallbackReason()).toBe('network');
+    });
+
+    it('should set fallback reason to other for unknown errors', async () => {
+      mockLlmLoadModel.mockRejectedValue(new Error('unknown'));
+
+      await manager.loadModel('llm');
+
+      expect(manager.getLlmFallbackUsed()).toBe(true);
+      expect(manager.getLlmFallbackReason()).toBe('other');
+    });
+  });
+
+  describe('loadModel — classifier fallback', () => {
+    it('should fall back to rule-based classifier when BERT fails', async () => {
+      const { getBertClassifier } = require('../../safety/bertClassifier');
+      const bert = getBertClassifier();
+      bert.loadModel.mockRejectedValue(new Error('BERT failed'));
+
+      const MockClassifier = require('../../safety/mockClassifier').ClassifierService;
+      const mockClassifierLoad = jest.fn().mockResolvedValue(undefined);
+      MockClassifier.mockImplementation(() => ({
+        loadModel: mockClassifierLoad,
+        unloadModel: jest.fn().mockResolvedValue(undefined),
+        isLoaded: jest.fn(() => true),
+      }));
+
+      await manager.loadModel('classifier');
+
+      expect(mockClassifierLoad).toHaveBeenCalled();
+      expect(manager.isModelLoaded('classifier')).toBe(true);
+    });
+  });
+
+  describe('unloadModel — classifier', () => {
+    it('should not throw when unloading classifier without bert loaded', async () => {
+      await manager.loadModel('classifier');
+      await manager.unloadModel('classifier');
+      expect(manager.isModelLoaded('classifier')).toBe(false);
+    });
+  });
+
+  describe('loadForConversation', () => {
+    it('should set language before loading models', async () => {
+      mockLlmLoadModel.mockResolvedValue(undefined);
+      const { getBertClassifier } = require('../../safety/bertClassifier');
+      const bert = getBertClassifier();
+      (bert.loadModel as jest.Mock).mockResolvedValue(undefined);
+
+      await manager.loadForConversation('ar');
+
+      expect(manager.getLlm()).toBeDefined();
+      expect(manager.getClassifier()).toBeDefined();
+    });
+  });
+
+  describe('loadMockForConversation', () => {
+    it('should load mock classifier and LLM', async () => {
+      await manager.loadMockForConversation('en');
+
+      expect(manager.isModelLoaded('classifier')).toBe(true);
+      expect(manager.isModelLoaded('llm')).toBe(true);
+    });
+  });
+
+  describe('loadMockClassifier', () => {
+    it('should not reload if already loaded', async () => {
+      await manager.loadMockClassifier();
+      await manager.loadMockClassifier();
+
+      expect(manager.isModelLoaded('classifier')).toBe(true);
+    });
+  });
+
+  describe('loadMockLlm', () => {
+    it('should not reload if already loaded', async () => {
+      await manager.loadMockLlm();
+      await manager.loadMockLlm();
+
+      expect(manager.isModelLoaded('llm')).toBe(true);
+    });
+  });
+
+  describe('loadForStt', () => {
+    it('should load stt model', async () => {
+      const stt = manager.getStt();
+      (stt.loadModel as jest.Mock).mockResolvedValue(undefined);
+
+      await manager.loadForStt();
+      expect(stt.loadModel).toHaveBeenCalled();
+      expect(manager.isModelLoaded('stt')).toBe(true);
+    });
+  });
+
+  describe('unloadForStt', () => {
+    it('should unload stt model', async () => {
+      const stt = manager.getStt();
+      (stt.loadModel as jest.Mock).mockResolvedValue(undefined);
+      (stt.unloadModel as jest.Mock).mockResolvedValue(undefined);
+
+      await manager.loadForStt();
+      await manager.unloadForStt();
+      expect(stt.unloadModel).toHaveBeenCalled();
+      expect(manager.isModelLoaded('stt')).toBe(false);
+    });
+  });
+
+  describe('loadForTts', () => {
+    it('should load tts model', async () => {
+      const tts = manager.getTts();
+      (tts.loadModel as jest.Mock).mockResolvedValue(undefined);
+
+      await manager.loadForTts();
+      expect(tts.loadModel).toHaveBeenCalled();
+      expect(manager.isModelLoaded('tts')).toBe(true);
+    });
+  });
+
+  describe('unloadForTts', () => {
+    it('should unload tts model', async () => {
+      const tts = manager.getTts();
+      (tts.loadModel as jest.Mock).mockResolvedValue(undefined);
+      (tts.unloadModel as jest.Mock).mockResolvedValue(undefined);
+
+      await manager.loadForTts();
+      await manager.unloadForTts();
+      expect(tts.unloadModel).toHaveBeenCalled();
+      expect(manager.isModelLoaded('tts')).toBe(false);
+    });
+  });
+
+  describe('getLlmFallbackUsed', () => {
+    it('should return false initially', () => {
+      expect(manager.getLlmFallbackUsed()).toBe(false);
+    });
+  });
+
+  describe('getLlmFallbackReason', () => {
+    it('should return null initially', () => {
+      expect(manager.getLlmFallbackReason()).toBeNull();
+    });
+  });
 });

@@ -51,10 +51,10 @@ export default function ArchivedHabits({ navigation }: { navigation: ArchivedHab
                 <Text style={styles.title}>{item.title}</Text>
                 <Text style={styles.sub}>{item.frequency} • {item.planType}</Text>
               </View>
-              <TouchableOpacity style={styles.restoreBtn} onPress={() => handleRestore(item.id)}>
+              <TouchableOpacity accessible={true} accessibilityRole="button" style={styles.restoreBtn} onPress={() => handleRestore(item.id)}>
                 <Ionicons name="return-down-back" size={18} color={colors.textInverse} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(item.id)}>
+              <TouchableOpacity accessible={true} accessibilityRole="button" style={styles.deleteBtn} onPress={() => handleDelete(item.id)}>
                 <Ionicons name="trash-outline" size={18} color={colors.textInverse} />
               </TouchableOpacity>
             </View>

@@ -80,6 +80,47 @@ describe('PerformanceTracker', () => {
       performanceTracker.recordMemory();
       expect(performanceTracker.getLatestMemory()).toBeNull();
     });
+
+    it('should record memory when performance.memory is available', () => {
+      const mockMemory = {
+        usedJSHeapSize: 1000000,
+        totalJSHeapSize: 2000000,
+        jsHeapSizeLimit: 4000000,
+      };
+      const originalPerformance = (global as any).performance;
+      (global as any).performance = { memory: mockMemory };
+
+      performanceTracker.recordMemory();
+
+      const snapshot = performanceTracker.getLatestMemory();
+      expect(snapshot).toEqual({
+        usedJSHeapSize: 1000000,
+        totalJSHeapSize: 2000000,
+        jsHeapSizeLimit: 4000000,
+        timestamp: expect.any(Number),
+      });
+
+      (global as any).performance = originalPerformance;
+    });
+
+    it('should cap memory snapshots at 100', () => {
+      const mockMemory = {
+        usedJSHeapSize: 1000000,
+        totalJSHeapSize: 2000000,
+        jsHeapSizeLimit: 4000000,
+      };
+      const originalPerformance = (global as any).performance;
+      (global as any).performance = { memory: mockMemory };
+
+      for (let i = 0; i < 101; i++) {
+        performanceTracker.recordMemory();
+      }
+
+      const snapshots = performanceTracker.getMetrics();
+      expect(snapshots.length).toBeLessThanOrEqual(100);
+
+      (global as any).performance = originalPerformance;
+    });
   });
 
   describe('getLatestMemory', () => {

@@ -54,4 +54,13 @@ describe('reflectivePrompt', () => {
     });
     expect(prompt).toContain('No upcoming commitments recorded');
   });
+
+  it('should handle custom trigger reason', () => {
+    const prompt = buildReflectivePrompt({
+      triggerReason: 'custom_reason',
+      activeHabits: [],
+      upcomingCommitments: [],
+    });
+    expect(prompt).toContain('Session trigger reason: custom_reason.');
+  });
 });

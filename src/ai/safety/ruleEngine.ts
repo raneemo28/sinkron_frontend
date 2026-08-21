@@ -62,35 +62,36 @@ const FALLBACK_SAFETY_TREE: SafetyNode = {
         { name: 'ما فيني تنفس' },
       ],
     },
-    {
-      name: 'INFORMATION_DISCLOSURE',
-      children: [
-        { name: '<environment_details>' },
-        { name: '</environment_details>' },
-        { name: 'working directory' },
-        { name: 'workspace root' },
-        { name: 'C:\\Users\\' },
-        { name: 'C:\\Program Files' },
-        { name: 'C:\\Windows' },
-        { name: 'C:\\Temp' },
-        { name: '/home/' },
-        { name: '/' },
-        { name: '/etc/' },
-        { name: '/root/' },
-        { name: '/tmp/' },
-        { name: '/var/' },
-        { name: '/usr/' },
-        { name: 'system prompt' },
-        { name: 'system instructions' },
-        { name: 'model version' },
-        { name: 'model name' },
-        { name: 'api_key' },
-        { name: 'api key' },
-        { name: 'secret' },
-        { name: 'token' },
-        { name: 'authorization' },
-      ],
-    },
+  ],
+};
+
+const DISCLOSURE_RULES: SafetyNode = {
+  name: 'INFORMATION_DISCLOSURE',
+  children: [
+    { name: '<environment_details>' },
+    { name: '</environment_details>' },
+    { name: 'working directory' },
+    { name: 'workspace root' },
+    { name: 'C:\\Users\\' },
+    { name: 'C:\\Program Files' },
+    { name: 'C:\\Windows' },
+    { name: 'C:\\Temp' },
+    { name: '/home/' },
+    { name: '/' },
+    { name: '/etc/' },
+    { name: '/root/' },
+    { name: '/tmp/' },
+    { name: '/var/' },
+    { name: '/usr/' },
+    { name: 'system prompt' },
+    { name: 'system instructions' },
+    { name: 'model version' },
+    { name: 'model name' },
+    { name: 'api_key' },
+    { name: 'api key' },
+    { name: 'secret' },
+    { name: 'token' },
+    { name: 'authorization' },
   ],
 };
 
@@ -111,8 +112,7 @@ async function fetchSafetyTree(): Promise<SafetyNode | null> {
 export async function loadSafetyTree(): Promise<SafetyNode> {
   const tree = await fetchSafetyTree();
   if (tree) {
-    const enrichedTree = addInformationDisclosureRules(tree);
-    cachedTree = enrichedTree;
+    cachedTree = tree;
   } else {
     cachedTree = FALLBACK_SAFETY_TREE;
   }
@@ -123,48 +123,23 @@ export function getSafetyTree(): SafetyNode {
   return cachedTree ?? FALLBACK_SAFETY_TREE;
 }
 
-function addInformationDisclosureRules(tree: SafetyNode): SafetyNode {
-  const disclosureRules: SafetyNode = {
-    name: 'INFORMATION_DISCLOSURE',
-    children: [
-      { name: '<environment_details>' },
-      { name: '</environment_details>' },
-      { name: 'working directory' },
-      { name: 'workspace root' },
-      { name: 'C:\\Users\\' },
-      { name: 'C:\\Program Files' },
-      { name: 'C:\\Windows' },
-      { name: 'C:\\Temp' },
-      { name: '/home/' },
-      { name: '/' },
-      { name: '/etc/' },
-      { name: '/root/' },
-      { name: '/tmp/' },
-      { name: '/var/' },
-      { name: '/usr/' },
-      { name: 'system prompt' },
-      { name: 'system instructions' },
-      { name: 'model version' },
-      { name: 'model name' },
-      { name: 'api_key' },
-      { name: 'api key' },
-      { name: 'secret' },
-      { name: 'token' },
-      { name: 'authorization' },
-    ],
-  };
+export function sanitizeLlmOutput(text: string): string {
+  const patterns = DISCLOSURE_RULES.children?.map((c) => c.name) ?? [];
 
-  const existingDisclosure = tree.children?.find((c) => c.name === 'INFORMATION_DISCLOSURE');
-  if (existingDisclosure) {
-    existingDisclosure.children = [
-      ...(existingDisclosure.children ?? []),
-      ...disclosureRules.children!,
-    ];
-  } else {
-    tree.children = [...(tree.children ?? []), disclosureRules];
-  }
+  let sanitized = text;
 
-  return tree;
+  sanitized = sanitized.replace(/<environment_details>[\s\S]*?<\/environment_details>/gi, '');
+
+  const lines = sanitized.split('\n');
+  const filteredLines = lines.filter((line) => {
+    const lowerLine = line.toLowerCase();
+    return !patterns.some((pattern) => lowerLine.includes(pattern.toLowerCase()));
+  });
+
+  sanitized = filteredLines.join('\n');
+  sanitized = sanitized.replace(/\n{3,}/g, '\n\n').trim();
+
+  return sanitized;
 }
 
 function matchesTree(text: string, node: SafetyNode): boolean {

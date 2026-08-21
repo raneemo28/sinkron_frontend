@@ -1,7 +1,7 @@
 import { eq, inArray } from 'drizzle-orm';
 import { localConversation, localMessage, localEntryAnalysis } from '../../db/schema';
 import { db } from '../../db/client';
-import { habitsApi } from '../../api/habits.api';
+import { createHabit } from '../../db/repositories/habitRepository';
 import { conversationsApi } from '../../api/conversations.api';
 import { categoriesApi } from '../../api/categories.api';
 import { getCategories } from '../../db/repositories/categoryRepository';
@@ -58,15 +58,16 @@ export class ConversationFinalizer implements IConversationFinalizer {
 
     if (!parsed.core_value) return;
 
-    await habitsApi.create({
-      categoryId: categoryId!,
+    await createHabit({
       title: parsed.habit_title,
-      coreValue: parsed.core_value,
+      frequency: 'daily',
       planType: (parsed.plan_type as 'CONSISTENT' | 'BUILD' | 'CHALLENGE') || 'CONSISTENT',
-      intensity: hasCommitment ? (parsed.commitment_intensity ) : undefined,
-      duration: hasCommitment ? (parsed.schedule?.duration_minutes ) : undefined,
-      daysOfWeek: hasCommitment ? (parsed.schedule?.days_of_week || 'MON,TUE,WED,THU,FRI,SAT,SUN') : undefined,
+      categoryId: categoryId!,
+      coreValue: parsed.core_value,
       scheduledTime: hasCommitment ? (to24Hour(parsed.schedule?.scheduled_time) ?? undefined) : undefined,
+      duration: hasCommitment ? (parsed.schedule?.duration_minutes?.toString()) : undefined,
+      intensity: hasCommitment ? (parsed.commitment_intensity ) : undefined,
+      daysOfWeek: hasCommitment ? (parsed.schedule?.days_of_week || 'MON,TUE,WED,THU,FRI,SAT,SUN') : undefined,
     });
   }
 
@@ -98,9 +99,21 @@ export class ConversationFinalizer implements IConversationFinalizer {
 
 function tryParseFinalJson(text: string): Record<string, unknown> | null {
   try {
-    const start = text.lastIndexOf('{');
-    const end = text.lastIndexOf('}') + 1;
-    if (start >= 0 && end > start) {
+    const start = text.indexOf('{');
+    if (start < 0) return null;
+
+    let depth = 0;
+    let end = start;
+    for (let i = start; i < text.length; i++) {
+      if (text[i] === '{') depth++;
+      if (text[i] === '}') depth--;
+      if (depth === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+
+    if (end > start) {
       const jsonStr = text.slice(start, end);
       return JSON.parse(jsonStr);
     }

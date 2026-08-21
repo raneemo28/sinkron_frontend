@@ -1,18 +1,16 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Alert, TouchableOpacity } from 'react-native';
-import { z } from 'zod';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { colors, spacing, typography, radii } from '../../design-system/tokens';
 import { useTranslation } from 'react-i18next';
 import { extractErrorMessage, translateNetworkError } from '../../utils/errorMessages';
 import { getLocales } from 'expo-localization';
+import { validateRegister } from '../../utils/validation';
 import { Screen, AppNavbar, AppField } from '../../design-system/components';
 import { RootStackParamList } from '../../navigation/RootStackParamList';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 type RegisterScreenNavigation = NativeStackNavigationProp<RootStackParamList, 'Register'>;
-
-const PASSWORD_REGEX = /^((?=.*\d)|(?=.*\W+))(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$/;
 
 export default function RegisterScreen({ navigation }: { navigation: RegisterScreenNavigation }) {
   const [name, setName] = useState('');
@@ -25,16 +23,7 @@ export default function RegisterScreen({ navigation }: { navigation: RegisterScr
   const handleRegister = async () => {
     const timezone = (getLocales()[0] as any)?.timeZone || 'UTC';
     
-    const schema = z.object({
-      name: z.string().optional(),
-      email: z.string().email(t('auth.invalidEmail')),
-      password: z.string()
-        .min(8, t('auth.passwordMin'))
-        .max(100, t('auth.passwordMax'))
-        .regex(PASSWORD_REGEX, t('auth.strongPassword')),
-    });
-
-    const result = schema.safeParse({ name, email, password });
+    const result = validateRegister({ name, email, password });
     if (!result.success) {
       const fieldErrors: typeof errors = {};
       for (const issue of result.error.issues) {

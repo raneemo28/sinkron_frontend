@@ -99,6 +99,8 @@ export default function Calendar() {
                   const item = commitments.find((c) => c.daysOfWeek === day && isTimeInBlock(hour, c.startTime, c.endTime));
                   return (
                     <TouchableOpacity
+                      accessible={true}
+                      accessibilityRole="button"
                       key={day}
                       style={[styles.gridCell, item ? { backgroundColor: getHabitColor(item.id) } : null]}
                       onPress={() => handleCellPress(day, hour)}

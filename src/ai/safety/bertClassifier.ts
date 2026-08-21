@@ -63,7 +63,7 @@ export class BertClassifierServiceImpl implements BertClassifierService {
         }
 
         this.session = await ort.InferenceSession.create(modelUri, {
-          executionProviders: ['xnnpack', 'cpu'],
+          executionProviders: ['cpu'],
         });
 
         this.modelType = language === 'ar' ? 'arabert' : 'bert';
@@ -99,7 +99,11 @@ export class BertClassifierServiceImpl implements BertClassifierService {
         this.loaded = true;
         console.log('[BERT] Model and tokenizer loaded successfully, type:', this.modelType);
       } catch (e) {
-        console.error('Failed to load BERT/AraBERT model:', e);
+        console.error('[BERT] Load failed. message=', e instanceof Error ? e.message : String(e));
+        console.error('[BERT] Load failed. stack=', e instanceof Error ? e.stack : 'n/a');
+        try {
+          console.error('[BERT] Load failed. raw=', JSON.stringify(e, Object.getOwnPropertyNames(e)));
+        } catch {}
         this.session = null;
         this.loaded = false;
         this.modelType = null;

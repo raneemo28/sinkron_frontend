@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Alert, TouchableOpacity } from 'react-native';
-import { z } from 'zod';
 import { colors, spacing, typography, radii } from '../../design-system/tokens';
 import { authApi } from '../../api/auth.api';
 import { useTranslation } from 'react-i18next';
 import { extractErrorMessage, translateNetworkError } from '../../utils/errorMessages';
+import { validateForgotPassword } from '../../utils/validation';
 import { Screen, AppNavbar, AppField } from '../../design-system/components';
 import { RootStackParamList } from '../../navigation/RootStackParamList';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -16,12 +16,10 @@ export default function ForgotPasswordScreen({ navigation }: { navigation: Forgo
   const [error, setError] = useState<string>();
   const { t } = useTranslation();
 
-  const emailSchema = z.string().email(t('auth.invalidEmail') || 'Invalid email');
-
   async function handleSubmit() {
-    const result = emailSchema.safeParse(email);
+    const result = validateForgotPassword(email);
     if (!result.success) {
-      setError(result.error.issues[0]?.message || t('auth.invalidEmail'));
+      setError(result.error.issues[0]?.message || 'Invalid email');
       return;
     }
     setError(undefined);

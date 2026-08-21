@@ -142,5 +142,44 @@ describe('LlmService', () => {
       expect(completionCall.messages[2].role).toBe('user');
       expect(completionCall.messages[2].content).toBe('Current');
     });
+
+    it('should throw when initLlama is not a function', async () => {
+      jest.resetModules();
+      jest.dontMock('llama.rn');
+      jest.doMock('llama.rn', () => ({ default: null, initLlama: null }));
+      jest.doMock('../../lifecycle/modelAssets', () => ({
+        ensureModelOnDisk: jest.fn().mockResolvedValue('/path/to/model.gguf'),
+      }));
+
+      const { LlmService } = require('../llmService');
+      const service = new LlmService();
+      await expect(service.loadModel()).rejects.toThrow('llama.rn init function not found');
+
+      jest.resetModules();
+      jest.dontMock('llama.rn');
+      jest.doMock('llama.rn', () => jest.fn());
+    });
+
+    it('should reset state on load failure and rethrow', async () => {
+      const initLlama = require('llama.rn');
+      initLlama.mockRejectedValueOnce(new Error('load failed'));
+
+      await expect(service.loadModel()).rejects.toThrow('load failed');
+      expect(service.isLoaded()).toBe(false);
+    });
+
+    it('should throw on completion failure and log error', async () => {
+      const mockContext = { completion: jest.fn().mockRejectedValue(new Error('completion failed')), release: jest.fn() };
+      const initLlama = require('llama.rn');
+      initLlama.mockResolvedValue(mockContext);
+
+      await service.loadModel();
+      const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      await expect(service.completion({ systemPrompt: 'test', history: [], userTurn: 'hello' })).rejects.toThrow('completion failed');
+      expect(consoleSpy).toHaveBeenCalled();
+
+      consoleSpy.mockRestore();
+    });
   });
 });

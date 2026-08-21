@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Alert, TouchableOpacity } from 'react-native';
-import { z } from 'zod';
 import { authApi } from '../../api/auth.api';
 import { colors, spacing, typography, radii } from '../../design-system/tokens';
 import { useTranslation } from 'react-i18next';
 import { extractErrorMessage } from '../../utils/errorMessages';
+import { validateResetPassword } from '../../utils/validation';
 import { Screen, AppNavbar, AppField } from '../../design-system/components';
 import { RootStackParamList } from '../../navigation/RootStackParamList';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -28,16 +28,8 @@ export default function ResetPasswordScreen({ route, navigation }: { route: Rese
     }
   }, [token]);
 
-  const passwordSchema = z.string()
-    .min(8, t('auth.passwordMin'))
-    .max(100, t('auth.passwordMax'));
-
   const handleReset = async () => {
-    if (password !== confirmPassword) {
-      setError(t('auth.passwordMismatch'));
-      return;
-    }
-    const result = passwordSchema.safeParse(password);
+    const result = validateResetPassword({ password, confirmPassword });
     if (!result.success) {
       setError(result.error.issues[0]?.message || t('auth.passwordMin'));
       return;

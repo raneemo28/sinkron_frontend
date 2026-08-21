@@ -1,4 +1,4 @@
-import { scanText } from './safety/ruleEngine';
+import { scanText, sanitizeLlmOutput } from './safety/ruleEngine';
 import { localMessage, localEntryAnalysis, localConversation, syncQueue } from '../db/schema';
 import { db } from '../db/client';
 import { createId } from '../db/utils/id';
@@ -188,6 +188,8 @@ export class Orchestrator {
         toneTag: classification.label,
       };
     }
+
+    llmResult.reply = sanitizeLlmOutput(llmResult.reply);
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       const outputRuleHit = scanText(llmResult.reply);

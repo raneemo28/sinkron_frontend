@@ -1,8 +1,9 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import { conversationsApi } from '../../api/conversations.api';
+import { MODEL_URLS } from '../../api/conversations.api';
 
 const BERT_MODEL_FILENAME = 'model_quantized.onnx';
 const ARABERT_MODEL_FILENAME = 'arabert_model_quantized.onnx';
+const MIN_BERT_FILE_SIZE = 50 * 1024 * 1024;
 
 let cachedBertPath: string | null = null;
 let cachedArabertPath: string | null = null;
@@ -16,29 +17,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
-async function blobToBase64(blob: Blob): Promise<string> {
-  const arrayBuffer = await blob.arrayBuffer();
-  const bytes = new Uint8Array(arrayBuffer);
-  let binary = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
-async function writeBlobToFile(blob: Blob, destPath: string): Promise<void> {
-  const base64 = await blobToBase64(blob);
-  await FileSystem.writeAsStringAsync(destPath, base64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-}
-
-async function downloadBertWithRetry(fetchFn: () => Promise<any>, destPath: string, retries = 0): Promise<void> {
+async function downloadModelWithRetry(url: string, destPath: string, retries = 2): Promise<void> {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       console.log(`[BertAssets] Download attempt ${attempt + 1} of ${retries + 1}`);
-      const response = await withTimeout(fetchFn(), 60000);
-      await writeBlobToFile(response.data, destPath);
+      await withTimeout(
+        FileSystem.downloadAsync(url, destPath),
+        600_000
+      );
       return;
     } catch (e) {
       console.error(`[BertAssets] Download attempt ${attempt + 1} failed:`, e);
@@ -72,22 +58,32 @@ export async function ensureBertModelOnDisk(): Promise<string> {
 
     const existing = await FileSystem.getInfoAsync(destPath);
     console.log('[BertAssets] BERT existing file info:', existing);
-    if (existing.exists && existing.size && existing.size > 100 * 1024 * 1024) {
+    if (existing.exists && existing.size && existing.size > MIN_BERT_FILE_SIZE) {
       console.log('[BertAssets] BERT model already exists on disk, size:', existing.size);
       cachedBertPath = destPath;
       return destPath;
-    } else if (existing.exists && existing.size && existing.size <= 100 * 1024 * 1024) {
+    } else if (existing.exists && existing.size && existing.size <= MIN_BERT_FILE_SIZE) {
       console.log('[BertAssets] Found suspiciously small BERT file, re-downloading. Size:', existing.size);
     }
 
-    console.log('[BertAssets] Downloading BERT via conversationsApi');
+    console.log('[BertAssets] Downloading BERT via FileSystem.downloadAsync');
     try {
-      await downloadBertWithRetry(conversationsApi.downloadBertOnnx, destPath);
+      await downloadModelWithRetry(MODEL_URLS.bertOnnx, destPath);
       console.log('[BertAssets] BERT download completed');
     } catch (e) {
       console.error('[BertAssets] BERT download failed after retries:', e);
       cachedBertPath = null;
       throw e;
+    }
+
+    const info = await FileSystem.getInfoAsync(destPath);
+    if (info.exists) {
+      if (info.size && info.size < MIN_BERT_FILE_SIZE) {
+        console.error('[BertAssets] Downloaded BERT file is suspiciously small:', info.size);
+        cachedBertPath = null;
+        throw new Error(`BERT model file is too small (${info.size} bytes), expected at least ${MIN_BERT_FILE_SIZE}`);
+      }
+      console.log('[BertAssets] Downloaded BERT file size:', info.size);
     }
     cachedBertPath = destPath;
     return destPath;
@@ -124,22 +120,32 @@ export async function ensureArabertModelOnDisk(): Promise<string> {
 
     const existing = await FileSystem.getInfoAsync(destPath);
     console.log('[BertAssets] AraBERT existing file info:', existing);
-    if (existing.exists && existing.size && existing.size > 100 * 1024 * 1024) {
+    if (existing.exists && existing.size && existing.size > MIN_BERT_FILE_SIZE) {
       console.log('[BertAssets] AraBERT model already exists on disk, size:', existing.size);
       cachedArabertPath = destPath;
       return destPath;
-    } else if (existing.exists && existing.size && existing.size <= 100 * 1024 * 1024) {
+    } else if (existing.exists && existing.size && existing.size <= MIN_BERT_FILE_SIZE) {
       console.log('[BertAssets] Found suspiciously small AraBERT file, re-downloading. Size:', existing.size);
     }
 
-    console.log('[BertAssets] Downloading AraBERT via conversationsApi');
+    console.log('[BertAssets] Downloading AraBERT via FileSystem.downloadAsync');
     try {
-      await downloadBertWithRetry(conversationsApi.downloadArabertOnnx, destPath);
+      await downloadModelWithRetry(MODEL_URLS.arabertOnnx, destPath);
       console.log('[BertAssets] AraBERT download completed');
     } catch (e) {
       console.error('[BertAssets] AraBERT download failed after retries:', e);
       cachedArabertPath = null;
       throw e;
+    }
+
+    const info = await FileSystem.getInfoAsync(destPath);
+    if (info.exists) {
+      if (info.size && info.size < MIN_BERT_FILE_SIZE) {
+        console.error('[BertAssets] Downloaded AraBERT file is suspiciously small:', info.size);
+        cachedArabertPath = null;
+        throw new Error(`AraBERT model file is too small (${info.size} bytes), expected at least ${MIN_BERT_FILE_SIZE}`);
+      }
+      console.log('[BertAssets] Downloaded AraBERT file size:', info.size);
     }
     cachedArabertPath = destPath;
     return destPath;

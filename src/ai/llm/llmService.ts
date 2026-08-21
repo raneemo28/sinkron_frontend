@@ -44,14 +44,21 @@ export class LlmService implements ILlmService {
         throw new Error('llama.rn init function not found');
       }
 
-      this.llamaContext = await initLlama({
-        model: modelPath,
-        n_ctx: 2048,
-        n_batch: 512,
-        n_threads: 4,
-        n_gpu_layers: 0,
-        use_mlock: true,
-      });
+      const loadTimeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('[LLM] Model loading timed out after 60s — likely native deadlock')), 60000)
+      );
+
+      this.llamaContext = await Promise.race([
+        initLlama({
+          model: modelPath,
+          n_ctx: 2048,
+          n_batch: 128,
+          n_threads: 2,
+          n_gpu_layers: 0,
+          use_mlock: false,
+        }),
+        loadTimeout,
+      ]);
 
         this.loaded = true;
         console.log('[LLM] Model loaded successfully');

@@ -87,18 +87,18 @@ describe('MockLlmService', () => {
       expect(result.reply).toBe("I'm currently running in fallback mode and cannot create or schedule habits. To use the full habit-creation flow, please retry when the AI model is available.");
     });
 
-    it('should return an Arabic Socratic response when user types in Arabic', async () => {
+    it('should return an Arabic Socratic response with history', async () => {
       const arService = new LlmService('ar');
       await arService.loadModel();
       const result = await arService.completion({
         systemPrompt: 'socratic questioning prompt',
-        history: [],
-        userTurn: 'أريد بناء عادة',
+        history: [{ role: 'user', content: 'أريد بناء عادة' }],
+        userTurn: 'أريد بناء عادة رياضية',
       });
-      expect(result.reply).toBe("يسعدني مساعدتك! للأسف، النموذج الذكي الكامل غير متوفر حالياً ولا يمكنني إنشاء العادات تلقائياً. يُرجى المحاولة مرة أخرى لاحقاً عندما يكون النموذج متاحاً.");
+      expect(result.reply).toBe('أنا أعمل حالياً في الوضع البديل ولا أستطيع إنشاء العادات أو جدولتها. لإنشاء عادة، يرجى إعادة المحاولة عندما يكون الاتصال بالإنترنت متاحاً لتنزيل النموذج الكامل.');
     });
 
-    it('should return an Arabic journaling response when user types in Arabic', async () => {
+    it('should return an Arabic greeting response', async () => {
       const arService = new LlmService('ar');
       await arService.loadModel();
       const result = await arService.completion({
@@ -109,7 +109,18 @@ describe('MockLlmService', () => {
       expect(result.reply).toBe('مرحباً! كيف تشعر اليوم؟ أنا هنا للاستماع إليك.');
     });
 
-    it('should return an Arabic journaling follow-up for negative sentiment', async () => {
+    it('should return an Arabic positive response', async () => {
+      const arService = new LlmService('ar');
+      await arService.loadModel();
+      const result = await arService.completion({
+        systemPrompt: 'You are a reflective journaling companion',
+        history: [],
+        userTurn: 'أنا رائع',
+      });
+      expect(result.reply).toBe('يسعدني سماع ذلك! أخبرني المزيد عن يومك.');
+    });
+
+    it('should return an Arabic negative response', async () => {
       const arService = new LlmService('ar');
       await arService.loadModel();
       const result = await arService.completion({
@@ -120,14 +131,46 @@ describe('MockLlmService', () => {
       expect(result.reply).toBe('أنا آسف لأنك تمر بوقت صعب. أنا هنا للاستماع — أخبرني بالمزيد إن شئت.');
     });
 
-    it('should return a default response for unknown input', async () => {
+    it('should return an Arabic anxious response', async () => {
+      const arService = new LlmService('ar');
+      await arService.loadModel();
+      const result = await arService.completion({
+        systemPrompt: 'You are a reflective journaling companion',
+        history: [],
+        userTurn: 'أنا قلقان',
+      });
+      expect(result.reply).toBe('أفهم أن الأمور قد تبدو صعبة أحياناً. ما الذي يقلقك تحديداً؟');
+    });
+
+    it('should return an Arabic default response', async () => {
+      const arService = new LlmService('ar');
+      await arService.loadModel();
+      const result = await arService.completion({
+        systemPrompt: 'You are a reflective journaling companion',
+        history: [],
+        userTurn: 'شيء عشوائي',
+      });
+      expect(result.reply).toBe('شكراً لمشاركتك هذا معي. ما الذي يدور في ذهنك أكثر؟');
+    });
+
+    it('should return a worried response in English', async () => {
       await service.loadModel();
       const result = await service.completion({
-        systemPrompt: 'You are a helper',
+        systemPrompt: 'You are a reflective journaling companion',
         history: [],
-        userTurn: 'random stuff',
+        userTurn: 'I am worried about that',
       });
-      expect(result.reply).toBe("Thank you for sharing that with me. What else is on your mind?");
+      expect(result.reply).toBe("I understand things can feel overwhelming sometimes. What's been on your mind?");
+    });
+
+    it('should return a nervous response in English', async () => {
+      await service.loadModel();
+      const result = await service.completion({
+        systemPrompt: 'You are a reflective journaling companion',
+        history: [],
+        userTurn: 'I feel anxious about the exam',
+      });
+      expect(result.reply).toBe("I understand things can feel overwhelming sometimes. What's been on your mind?");
     });
   });
 });

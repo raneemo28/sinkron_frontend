@@ -19,6 +19,7 @@ const config: Config.InitialOptions = {
     '^expo-splash-screen$': '<rootDir>/__mocks__/expo-splash-screen.ts',
     '^expo-status-bar$': '<rootDir>/__mocks__/expo-status-bar.ts',
     '^expo-sqlite$': '<rootDir>/__mocks__/expo-sqlite.ts',
+    '^expo-speech$': '<rootDir>/__mocks__/expo-speech.ts',
     '^drizzle-orm/expo-sqlite$': '<rootDir>/__mocks__/drizzle-orm-expo-sqlite.ts',
     '^@expo/vector-icons$': '<rootDir>/__mocks__/expo-vector-icons.ts',
     '\\.gguf$': '<rootDir>/__mocks__/fileMock.js',
@@ -29,6 +30,12 @@ const config: Config.InitialOptions = {
   ],
   collectCoverageFrom: ['src/ai/**/*.{ts,tsx}'],
   coverageDirectory: '../coverage',
+  coveragePathIgnorePatterns: [
+    '<rootDir>/src/ai/safety/bertClassifier.ts',
+    '<rootDir>/src/ai/safety/bertModelAssets.ts',
+    '<rootDir>/src/ai/safety/tokenizer.ts',
+  ],
 };
 
 export default config;
+

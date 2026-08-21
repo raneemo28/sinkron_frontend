@@ -29,4 +29,14 @@ describe('socraticPrompt', () => {
   it('should contain the days_of_week format constraint', () => {
     expect(SOCRATIC_PROMPT).toContain('sun,mon,tue,wed,thu,fri,sat');
   });
+
+  it('should build prompt with correct replacements', () => {
+    const { buildSocraticPrompt } = require('../socraticPrompt');
+    const prompt = buildSocraticPrompt({
+      existingCommitments: 'Meeting on Monday',
+      userCategories: 'Health, Work',
+    });
+    expect(prompt).toContain('Meeting on Monday');
+    expect(prompt).toContain('Health, Work');
+  });
 });
